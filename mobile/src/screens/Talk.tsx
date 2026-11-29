@@ -3,12 +3,13 @@
 //   입력 번역 = 문장 직접 입력(언어 두 개 · 바꾸기 · 마이크 · 글씨 크게 보기) → 번역하기 → 결과 카드
 //   자주 쓰는 표현 = 준비된 문장을 누르면 결과 카드에 그 언어로
 //   결과 카드 = 번역문 + 한글 발음, 복사 · 읽어주기(폰 음성 합성) · 큰 글씨. 처음엔 다국어 안내 문구가 보인다
-import { useRef, useState } from 'react';
+//   입력 번역은 폰 안의 번역기(ML Kit)로 한다. 언어별 번역 데이터가 없으면 받기 시트를 띄운다
+import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store/AppStore';
 import { Ico } from '../components/figma';
-import { Screen, Segment, TabBar } from '../components/ui';
-import { ALL_LANGS, LANGS, PHRASES, langCode, langName, phraseIn, ttsCode, type AnyLang } from '../data/talk';
-import { translate } from '../lib/translate';
+import { Screen, Segment, Sheet, TabBar } from '../components/ui';
+import { ALL_LANGS, GREETING, LANGS, PHRASES, langCode, langName, phraseIn, ttsCode, type AnyLang } from '../data/talk';
+import { ModelMissing, canTranslate, deleteLang, downloadLangs, downloadedLangs, translate } from '../lib/translate';
 import './Talk.css';
 
 /** 결과 카드에 보일 것 : 준비된 표현(언어를 바꾸면 따라 바뀜) 또는 직접 번역한 문장 */
@@ -20,12 +21,14 @@ export default function Talk() {
   const [mode, setMode] = useState<'input' | 'phrase'>('input');
   const [from, setFrom] = useState<AnyLang>('ko');
   const [to, setTo] = useState<AnyLang>('zh');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(GREETING);
   const [src, setSrc] = useState<Src>({ kind: 'phrase', idx: 0 });
   const [busy, setBusy] = useState(false);
   const [large, setLarge] = useState<Big | null>(null);
   const [listening, setListening] = useState(false);
   const recog = useRef<{ stop: () => void } | null>(null);
+  /** 번역 데이터 시트 : need = 지금 번역에 필요한데 없는 언어 (빈 배열이면 관리용으로 연 것) */
+  const [models, setModels] = useState<{ need: AnyLang[] } | null>(null);
 
   const out: Big = src.kind === 'phrase' ? { ...phraseIn(PHRASES[src.idx], to), lang: to } : src;
 
@@ -43,6 +46,7 @@ export default function Talk() {
       const r = await translate(text, from, to);
       setSrc({ kind: 'free', ...r, lang: to });
     } catch (e) {
+      if (e instanceof ModelMissing) { setModels({ need: e.langs }); return; }
       act.toast(e instanceof Error ? e.message : '번역하지 못했어요.');
     } finally {
       setBusy(false);
@@ -155,10 +159,20 @@ export default function Talk() {
         </div>
       </section>
 
-      <p className="talk__notice">
-        <Ico name="infoSub" size={16} />
-        <span>이름·주소·연락처 같은 개인정보는 입력하지 마세요. 입력한 문장은 외부 번역 서비스로 보내질 수 있어요.</span>
-      </p>
+      {canTranslate && (
+        <p className="talk__notice">
+          <Ico name="infoSub" size={16} />
+          <button className="talk__link" onClick={() => setModels({ need: [] })}>번역 데이터 관리</button>
+        </p>
+      )}
+
+      {models && (
+        <ModelSheet
+          need={models.need}
+          onDismiss={() => setModels(null)}
+          onReady={() => { setModels(null); act.toast('번역 데이터를 받았어요. 다시 번역할게요.'); void run(); }}
+        />
+      )}
 
       {large && (
         <button className="talk__large" onClick={() => setLarge(null)} aria-label="닫기">
@@ -169,6 +183,66 @@ export default function Talk() {
       )}
       <TabBar />
     </Screen>
+  );
+}
+
+/** 번역 데이터 받기 · 지우기 : 언어마다 약 30MB, 와이파이에서만 받아진다 */
+function ModelSheet({ need, onDismiss, onReady }: { need: AnyLang[]; onDismiss: () => void; onReady: () => void }) {
+  const { act } = useStore();
+  const [have, setHave] = useState<AnyLang[] | null>(null);
+  const [busy, setBusy] = useState<AnyLang | null>(null);
+
+  const refresh = () => downloadedLangs().then(setHave, () => setHave([]));
+  useEffect(() => { void refresh(); }, []);
+
+  const get = async (langs: AnyLang[]) => {
+    try {
+      await downloadLangs(langs, setBusy);
+      setBusy(null);
+      if (need.length) { onReady(); return; }
+      act.toast('번역 데이터를 받았어요.');
+    } catch (e) {
+      act.toast(e instanceof Error ? e.message : '번역 데이터를 받지 못했어요.');
+    } finally {
+      setBusy(null);
+      void refresh();
+    }
+  };
+  const remove = async (l: AnyLang) => {
+    try { await deleteLang(l); } catch { act.toast('지우지 못했어요.'); }
+    void refresh();
+  };
+
+  const missing = need.length ? need : ALL_LANGS.filter((l) => have && !have.includes(l));
+  return (
+    <Sheet
+      onDismiss={() => { if (!busy) onDismiss(); }}
+      close
+      title={need.length ? '번역 데이터를 받아야 해요' : '번역 데이터'}
+      desc={need.length
+        ? `${need.map(langName).join('·')} 번역 데이터가 이 폰에 없어요. 한 번 받아 두면 인터넷 없이도 번역돼요.`
+        : '현장에 나가기 전에 와이파이에서 받아 두면 인터넷 없이도 번역돼요.'}
+    >
+      <ul className="tmodel">
+        {ALL_LANGS.map((l) => {
+          const ok = have?.includes(l);
+          return (
+            <li key={l} className={need.includes(l) ? 'is-need' : ''}>
+              <span className="tmodel__name">{langName(l)}</span>
+              {busy === l ? <span className="tmodel__st">받는 중…</span>
+                : have === null ? <span className="tmodel__st">확인 중…</span>
+                : ok ? (l === 'en' ? <span className="tmodel__st">기본 포함</span>
+                  : <button className="minibtn tmodel__del" disabled={!!busy} onClick={() => remove(l)}>지우기</button>)
+                : <button className="minibtn" disabled={!!busy} onClick={() => get([l])}>받기</button>}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="sheet__hint">언어마다 약 30MB예요. 와이파이에 연결돼 있을 때만 받아져요.</p>
+      <button className="btn btn--primary tmodel__go" disabled={!!busy || !missing.length} onClick={() => get(missing)}>
+        {busy ? `${langName(busy)} 받는 중…` : have === null ? '확인 중…' : need.length ? '받고 번역하기' : missing.length ? `없는 언어 모두 받기 (${missing.length}개)` : '모두 받아 두었어요'}
+      </button>
+    </Sheet>
   );
 }
 

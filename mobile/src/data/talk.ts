@@ -4,20 +4,23 @@
 export type Lang = 'zh' | 'vi' | 'en' | 'ja' | 'ru' | 'th';
 export type AnyLang = 'ko' | Lang;
 
-export const LANGS: { key: Lang; name: string; papago: string; tts: string }[] = [
-  { key: 'zh', name: '중국어(간체)', papago: 'zh-CN', tts: 'zh-CN' },
-  { key: 'vi', name: '베트남어', papago: 'vi', tts: 'vi-VN' },
-  { key: 'en', name: '영어', papago: 'en', tts: 'en-US' },
-  { key: 'ja', name: '일본어', papago: 'ja', tts: 'ja-JP' },
-  { key: 'ru', name: '러시아어', papago: 'ru', tts: 'ru-RU' },
-  { key: 'th', name: '태국어', papago: 'th', tts: 'th-TH' },
+export const LANGS: { key: Lang; name: string; code: string; tts: string }[] = [
+  { key: 'zh', name: '중국어(간체)', code: 'zh-CN', tts: 'zh-CN' },
+  { key: 'vi', name: '베트남어', code: 'vi', tts: 'vi-VN' },
+  { key: 'en', name: '영어', code: 'en', tts: 'en-US' },
+  { key: 'ja', name: '일본어', code: 'ja', tts: 'ja-JP' },
+  { key: 'ru', name: '러시아어', code: 'ru', tts: 'ru-RU' },
+  { key: 'th', name: '태국어', code: 'th', tts: 'th-TH' },
 ];
 export const ALL_LANGS: AnyLang[] = ['ko', ...LANGS.map((l) => l.key)];
 
 const langOf = (l: AnyLang) => LANGS.find((x) => x.key === l);
 export const langName = (l: AnyLang) => (l === 'ko' ? '한국어' : langOf(l)!.name);
-export const langCode = (l: AnyLang) => (l === 'ko' ? 'ko' : langOf(l)!.papago);
+export const langCode = (l: AnyLang) => (l === 'ko' ? 'ko' : langOf(l)!.code);
 export const ttsCode = (l: AnyLang) => (l === 'ko' ? 'ko-KR' : langOf(l)!.tts);
+
+/** 입력 번역 칸에 처음 들어 있는 인사말 (지우고 다른 문장을 쓸 수 있음) */
+export const GREETING = '안녕하세요. 지자체 주거 복지 담당자입니다. 건물 상태 확인 차 방문했습니다.';
 
 /** 한 표현의 언어별 문장과 한글 발음 (한국어는 발음 없음) */
 export interface Phrase {

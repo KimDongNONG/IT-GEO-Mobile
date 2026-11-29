@@ -1,4 +1,5 @@
 // M2 동선 : 위 = 지도(뒤로 · 리스트 이름 · 완료 수 · 지금 갈 곳 보기), 아래 = 방문 순서 시트
+//   시트 손잡이를 아래로 끌거나 누르면 시트가 한 줄만 남기고 내려가고 지도가 화면을 채운다 (다시 올리거나 누르면 펼침)
 //   방문 순서(세로 타임라인) : 확인한 곳(회색 체크) → 지금 갈 곳(처음부터 펼침 : 길찾기 · 현장 기록) → 남은 곳. 줄을 누르면 그 건물을 펼치고 지도도 그 건물로 확대
 //   순서 편집 : 오른쪽 손잡이를 끌어서 순서를 바꾼다 (서버 저장은 AppStore.reorder)
 //   거리 : 서버 모드는 TMAP 도보 경로(구간별 legs, 구청 출발), 시연 모드는 도식 지도 거리
@@ -65,6 +66,24 @@ export default function RoutePlan() {
   const [focusId, setFocusId] = useState<string | null>(openParam || null);
 
   const [editing, setEditing] = useState(false);
+
+  // ---- 시트 내리기 · 올리기 (지도 크게 보기) ----
+  const [full, setFull] = useState(false);
+  const grab = useRef<number | null>(null);   // 손잡이를 누른 y
+  const setFullMode = (v: boolean) => {
+    if (v) { setEditing(false); window.scrollTo(0, 0); }
+    setFull(v);
+  };
+  const onGrabDown = (e: React.PointerEvent) => {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    grab.current = e.clientY;
+  };
+  const onGrabUp = (e: React.PointerEvent) => {
+    if (grab.current === null) return;
+    const dy = e.clientY - grab.current;
+    grab.current = null;
+    setFullMode(dy > 24 ? true : dy < -24 ? false : !full);   // 끈 방향대로, 거의 안 움직였으면 누른 것
+  };
   useEffect(() => { window.scrollTo(0, 0); }, []);   // 홈에서 스크롤한 채로 들어와도 지도부터 보이게
 
   // ---- 끌어서 순서 바꾸기 (편집 모드에서만 손잡이가 보인다) ----
@@ -113,7 +132,7 @@ export default function RoutePlan() {
   };
 
   return (
-    <div className="screen screen--tabs rt">
+    <div className={`screen screen--tabs rt ${full ? 'is-full' : ''}`}>
       {/* ---------- 지도 ---------- */}
       <div className="rt__map">
         <RouteMap buildings={buildings} selectedId={focusId} group={group} />
@@ -137,7 +156,18 @@ export default function RoutePlan() {
 
       {/* ---------- 방문 순서 시트 ---------- */}
       <section className="rt__sheet">
-        <span className="rt__grip" aria-hidden />
+        <button className="rt__grab" aria-expanded={!full} aria-label={full ? '방문 순서 펼치기' : '지도 크게 보기'}
+          onPointerDown={onGrabDown} onPointerUp={onGrabUp} onPointerCancel={() => { grab.current = null; }}
+          onClick={(e) => { if (e.detail === 0) setFullMode(!full); }}>
+          <span className="rt__grip" aria-hidden />
+          {full && (
+            <span className="rt__head">
+              <span className="rt__ttl">방문 순서</span>
+              <span className="rt__peek">건물 {buildings.length}곳 · {sum.km.toFixed(1)}km · 도보 {sum.minutes}분</span>
+            </span>
+          )}
+        </button>
+        {!full && <>
         <div className="rt__head">
           <h2>방문 순서</h2>
           {drag && <span className="rt__hint">끌어서 놓으세요</span>}
@@ -207,6 +237,7 @@ export default function RoutePlan() {
             );
           })}
         </ol>
+        </>}
       </section>
 
       <TabBar />
