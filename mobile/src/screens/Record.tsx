@@ -2,7 +2,8 @@
 //   위 = 건물 요약(방문 순번 · 점검 진행 n / 5 항목), 사전 탐지 요인 확인(맞음 / 아님), 건물 | 가구 세그먼트
 //   건물 탭 : 섹션 카드(안전 · 위생)마다 1~5 점 큰 버튼 (1 양호 ~ 5 위험). 다 고른 섹션은 접히고 초록 체크
 //   가구 탭 : 거주자 상태 · 필요한 지원
-//   사진 · 메모 섹션은 두 탭 모두 맨 아래. 오른쪽 위 '임시 저장' = 폰에 잠깐 보관 (사진 제외), 다시 들어오면 이어서 쓴다
+//   사진 · 메모 · 녹음 섹션은 두 탭 모두 맨 아래. 녹음은 폰에 보관했다가 기록을 저장하면 서버로 보내 녹취록으로 바꾼다 (lib/voice.ts)
+//   오른쪽 위 '임시 저장' = 폰에 잠깐 보관 (사진 제외), 다시 들어오면 이어서 쓴다
 //   '저장하고 완료' → 요인을 다 고르지 않았으면 토스트로 알리고 요인 칸으로 이동, 다 골랐으면 제출 확인 시트(M4)
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -12,6 +13,7 @@ import { useStore } from '../store/AppStore';
 import { FIG, Ico } from '../components/figma';
 import { ActionBar, Bar, Btn, Screen, Sheet } from '../components/ui';
 import { SECTIONS, SUPPORTS } from '../lib/fieldcheck';
+import { MAX_SECONDS, attachClip, clipUrl, discardClip, fmtSec, saveDraftClip, startRecording, useClips, type Clip, type Recording } from '../lib/voice';
 import './Record.css';
 
 const RESIDENT: ResidentStatus[] = ['양호', '주의', '긴급', '부재'];
@@ -60,6 +62,10 @@ export default function Record() {
   const [picking, setPicking] = useState(false);               // 사진 추가 : 촬영 / 앨범
   const [saving, setSaving] = useState<string | null>(null);   // 저장 중 안내 문구
   const factorRef = useRef<HTMLElement>(null);
+  // 이 건물의 저장 전 녹음 (폰에 보관 중) · 지금 녹음 중인지
+  const clips = useClips();
+  const voice = clips?.find((c) => c.bldId === buildingId && c.state === 'draft');
+  const [recording, setRecording] = useState(false);
   // 사전 탐지 요인 근거 · 대장은 서버 상세에서
   useEffect(() => {
     if (b && !b.detailLoaded) act.loadBuilding(b.id).catch(() => undefined);
@@ -70,8 +76,10 @@ export default function Record() {
     if (saving) return;
     setSaving('저장하는 중…');
     try {
-      const { failedPhotos } = await act.saveRecord(rec, (done, total) => setSaving(`사진 올리는 중… ${done} / ${total}`));
+      const { failedPhotos, recordId } = await act.saveRecord(rec, (done, total) => setSaving(`사진 올리는 중… ${done} / ${total}`));
       if (failedPhotos) act.toast(`사진 ${failedPhotos}장은 올리지 못했어요. 기록은 저장됐어요.`);
+      // 녹음 : 서버 기록 번호가 생기면 업로드 차례로 (시연 모드는 보내지 않고 지움)
+      if (voice) await (recordId ? attachClip(voice.uploadId, recordId) : discardClip(voice.uploadId)).catch(() => undefined);
       try { localStorage.removeItem(draftKey(b.id)); } catch { /* 무시 */ }
       if (editing) {
         // 수정은 확인 결과 화면으로 돌아간다 (서버 모드는 새 기록으로 쌓여서 웹 기록 타임라인에도 한 줄 추가됨)
@@ -115,6 +123,7 @@ export default function Record() {
   const setFactor = (name: string, v: boolean) => setRec((r) => ({ ...r, factorChecks: { ...r.factorChecks, [name]: v } }));
 
   const finish = () => {
+    if (recording) { act.toast('녹음을 먼저 멈춰 주세요.'); return; }
     if (!factorsReady) {
       act.toast(`사전 탐지 요인을 모두 골라 주세요. (${picked} / ${factors.length})`);
       factorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -137,7 +146,7 @@ export default function Record() {
     <section className="sec card">
       <header className="sec__head">
         <span className="sec__num">{num}</span>
-        <h2 className="sec__title">사진 · 메모<small>사진 {rec.photos.length}장</small></h2>
+        <h2 className="sec__title">사진 · 메모 · 녹음<small>사진 {rec.photos.length}장{voice ? ` · 녹음 ${fmtSec(voice.seconds)}` : ''}</small></h2>
       </header>
       <div className="sec__body sec__body--memo">
         <ul className="rec__photos">
@@ -154,6 +163,7 @@ export default function Record() {
             </li>
           ))}
         </ul>
+        <VoiceBox bldId={b.id} clip={voice} demo={state.mode === 'demo'} onRecording={setRecording} />
         <textarea
           className="rec__memo"
           value={rec.memo}
@@ -295,9 +305,126 @@ export default function Record() {
       )}
 
       {confirming && (
-        <SubmitSheet rec={rec} onCancel={() => !saving && setConfirming(false)} onSubmit={submit} saving={saving} />
+        <SubmitSheet rec={rec} voice={voice} onCancel={() => !saving && setConfirming(false)} onSubmit={submit} saving={saving} />
       )}
     </Screen>
+  );
+}
+
+/** 현장 녹음 : 녹음 시작 → 멈추기 → 듣기 · 지우기. 기록 1건에 녹음 1개 (다시 녹음하려면 지우고) */
+function VoiceBox({ bldId, clip, demo, onRecording }: { bldId: string; clip?: Clip; demo: boolean; onRecording: (on: boolean) => void }) {
+  const { act } = useStore();
+  const [rec, setRec] = useState<Recording | null>(null);
+  const [sec, setSec] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [asking, setAsking] = useState(false);   // 지우기 확인
+  const recRef = useRef<Recording | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const stop = async () => {
+    const r = recRef.current;
+    if (!r) return;
+    recRef.current = null;
+    setBusy(true);
+    try {
+      const out = await r.stop();
+      if (out.seconds < 1 || !out.blob.size) act.toast('녹음이 너무 짧아요. 다시 녹음해 주세요.');
+      else await saveDraftClip(bldId, out.blob, out.mime, out.seconds);
+    } catch (e) {
+      act.toast(e instanceof Error ? e.message : '녹음을 저장하지 못했어요.');
+    } finally {
+      setRec(null);
+      setBusy(false);
+      onRecording(false);
+    }
+  };
+  const stopRef = useRef(stop);
+  stopRef.current = stop;
+
+  // 녹음 시간 · 최대 길이에서 자동으로 멈춤
+  useEffect(() => {
+    if (!rec) return;
+    const t = setInterval(() => {
+      const s = Math.floor((Date.now() - rec.startedAt) / 1000);
+      setSec(s);
+      if (s >= MAX_SECONDS) { act.toast('녹음은 60분까지예요. 여기까지 저장했어요.'); void stopRef.current(); }
+    }, 500);
+    return () => clearInterval(t);
+  }, [rec, act]);
+
+  // 화면을 떠나면 : 녹음 중이면 거기까지 보관, 듣던 소리는 멈춤
+  useEffect(() => () => {
+    const r = recRef.current;
+    if (r) r.stop().then((out) => (out.seconds >= 1 && out.blob.size ? saveDraftClip(bldId, out.blob, out.mime, out.seconds) : undefined)).catch(() => undefined);
+    audioRef.current?.pause();
+  }, [bldId]);
+
+  const start = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r = await startRecording();
+      recRef.current = r;
+      setSec(0);
+      setRec(r);
+      onRecording(true);
+    } catch (e) {
+      act.toast(e instanceof Error ? e.message : '녹음을 시작하지 못했어요.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const togglePlay = () => {
+    if (!clip) return;
+    if (playing) { audioRef.current?.pause(); return; }
+    const a = new Audio(clipUrl(clip));
+    audioRef.current?.pause();
+    audioRef.current = a;
+    a.onended = () => setPlaying(false);
+    a.onpause = () => setPlaying(false);
+    a.play().then(() => setPlaying(true), () => act.toast('재생하지 못했어요.'));
+  };
+  const remove = async () => {
+    audioRef.current?.pause();
+    setAsking(false);
+    if (clip) await discardClip(clip.uploadId).catch(() => act.toast('지우지 못했어요.'));
+  };
+
+  return (
+    <div className="voice">
+      {rec ? (
+        <div className="voice__row is-rec">
+          <span className="voice__dot" aria-hidden />
+          <span className="voice__tx"><b>녹음 중</b> {fmtSec(sec)}</span>
+          <button className="btn btn--danger voice__btn" onClick={() => void stop()} disabled={busy}>멈추기</button>
+        </div>
+      ) : clip ? (
+        <div className="voice__row">
+          <button className="voice__play" onClick={togglePlay} aria-label={playing ? '멈춤' : '듣기'}>
+            {playing ? <span className="voice__pause" aria-hidden /> : <span className="voice__tri" aria-hidden />}
+          </button>
+          <span className="voice__tx"><b>녹음</b> {fmtSec(clip.seconds)}</span>
+          {asking ? (
+            <span className="voice__ask">
+              <button className="minibtn voice__cancel" onClick={() => setAsking(false)}>취소</button>
+              <button className="minibtn voice__del" onClick={() => void remove()}>지우기</button>
+            </span>
+          ) : (
+            <button className="minibtn voice__cancel" onClick={() => setAsking(true)}>지우기</button>
+          )}
+        </div>
+      ) : (
+        <button className="btn btn--ghost voice__start" onClick={() => void start()} disabled={busy}>
+          <Ico name="mic" size={18} />녹음 시작
+        </button>
+      )}
+      <p className="voice__hint">
+        {demo
+          ? '시연 모드에서는 녹음을 서버로 보내지 않아요.'
+          : '녹음 전에 상대방에게 녹음한다고 알려 주세요. 기록을 저장하면 녹음이 서버로 보내져 녹취록으로 바뀌어요.'}
+      </p>
+    </div>
   );
 }
 
@@ -344,7 +471,7 @@ function ScoreRow({ label, value, onChange }: { label: string; value?: number; o
 }
 
 /** M4 제출 확인 (아래에서 올라오는 시트) : 요약 · 항목별 점수 */
-function SubmitSheet({ rec, onCancel, onSubmit, saving }: { rec: FieldRecord; onCancel: () => void; onSubmit: () => void; saving: string | null }) {
+function SubmitSheet({ rec, voice, onCancel, onSubmit, saving }: { rec: FieldRecord; voice?: Clip; onCancel: () => void; onSubmit: () => void; saving: string | null }) {
   const { state } = useStore();
   const b = state.buildings[rec.buildingId];
   const answered = SECTIONS.reduce((n, s) => n + s.items.filter((it) => rec.scores[it.key] != null).length, 0);
@@ -363,6 +490,7 @@ function SubmitSheet({ rec, onCancel, onSubmit, saving }: { rec: FieldRecord; on
         <div><dt>점검 항목</dt><dd>{ITEM_COUNT}개 중 {answered}개 완료</dd></div>
         <div><dt>거주자 · 지원</dt><dd>{rec.resident ?? '-'} · 지원 {rec.supports.length}건</dd></div>
         <div><dt>사진 · 메모</dt><dd>사진 {rec.photos.length}장 · 메모 {rec.memo.trim() ? '있음' : '없음'}</dd></div>
+        <div><dt>녹음</dt><dd>{voice ? `${fmtSec(voice.seconds)} · 저장하면 녹취록으로 변환` : '없음'}</dd></div>
       </dl>
 
       <div className="submit__scores">

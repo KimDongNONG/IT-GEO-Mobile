@@ -137,3 +137,21 @@
 .sbar.is-warn i { background: var(--st-doing); }
 .sbar.is-bad b { color: var(--red); }
 .sbar.is-bad i { background: var(--red); }
+
+/* 현장 녹음 */
+.voice { display: flex; flex-direction: column; gap: 8px; }
+.voice__start { width: 100%; height: 46px; }
+.voice__row { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 6px 8px 6px 12px; border-radius: 12px; background: var(--el); }
+.voice__row.is-rec { background: #fdecec; }
+.voice__dot { flex: none; width: 10px; height: 10px; border-radius: 5px; background: var(--red); animation: voiceBlink 1s ease-in-out infinite; }
+@keyframes voiceBlink { 50% { opacity: .25; } }
+.voice__tx { flex: 1; min-width: 0; font-size: 14px; letter-spacing: -0.21px; color: var(--text); font-variant-numeric: tabular-nums; }
+.voice__tx b { margin-right: 4px; font-weight: 700; }
+.voice__btn { flex: none; height: 34px; padding: 0 14px; font-size: 13px; }
+.voice__play { flex: none; width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center; background: var(--primary); }
+.voice__tri { width: 0; height: 0; margin-left: 3px; border-style: solid; border-width: 7px 0 7px 11px; border-color: transparent transparent transparent var(--white); }
+.voice__pause { width: 11px; height: 13px; border: solid var(--white); border-width: 0 4px; }
+.voice__ask { display: flex; gap: 6px; }
+.voice__cancel { background: var(--white); color: var(--sub); }
+.voice__del { background: var(--red); color: var(--white); }
+.voice__hint { font-size: 12px; line-height: 1.5; letter-spacing: -0.18px; color: var(--sub); }

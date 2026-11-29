@@ -1,8 +1,9 @@
-// M5 확인 저장 완료 : 등록 안내 · 반영 결과(취약도 보정 · 사전 탐지 요인 · 그룹 진행) · 다음 방문 카드
+// M5 확인 저장 완료 : 등록 안내 · 반영 결과(취약도 보정 · 사전 탐지 요인 · 녹음 변환 · 그룹 진행) · 다음 방문 카드
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useStore } from '../store/AppStore';
 import { Ico } from '../components/figma';
 import { ActionBar, Bar, Btn } from '../components/ui';
+import { clipLabel, isVoiceDone, useClips } from '../lib/voice';
 import './Saved.css';
 
 export default function Saved() {
@@ -13,7 +14,11 @@ export default function Saved() {
   const b = state.buildings[buildingId];
   const rec = state.records[buildingId];
   const group = state.groups.find((g) => g.id === params.get('group')) ?? state.groups.find((g) => g.buildingIds.includes(buildingId));
+  // 이 기록에 붙인 녹음 : 보내는 중 · 변환 중 · 완료 (lib/voice.ts 가 뒤에서 처리)
+  const clips = useClips();
   if (!b || !rec) return null;
+  const clip = rec.recordId != null ? clips?.find((c) => c.recordId === rec.recordId) : undefined;
+  const voiceDone = isVoiceDone(rec.recordId);
 
   const warn = Object.values(rec.scores).filter((v) => v >= 4).length;
   const checks = Object.values(rec.factorChecks).filter((v) => v != null);
@@ -49,6 +54,12 @@ export default function Saved() {
           <span className="saved__k">사전 탐지 요인</span>
           <b>{checks.length === 0 ? '선택 안 함' : yes === checks.length ? `${yes}개 모두 맞음` : `${checks.length}개 중 ${yes}개 맞음`}</b>
         </div>
+        {(clip || voiceDone) && (
+          <div className="saved__row">
+            <span className="saved__k">녹음</span>
+            <b className={clip?.state === 'failed' ? 'is-red' : ''}>{clipLabel(clip, voiceDone)}</b>
+          </div>
+        )}
         {group && (
           <div className="saved__grp">
             <div className="saved__row">
