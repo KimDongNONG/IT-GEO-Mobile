@@ -83,6 +83,7 @@ export default function NaverMap({
   padding?: number | { top: number; right: number; bottom: number; left: number };
 }) {
   const el = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const map = useRef<any>(null);
   const overlays = useRef<any[]>([]);
   const [failed, setFailed] = useState(!clientId);
@@ -153,10 +154,28 @@ export default function NaverMap({
 
   useEffect(draw); // props 가 바뀔 때마다
 
+  // 지도 칸 크기가 바뀌면(동선 화면 시트 내리기 등) 지도 크기를 맞추고, 바뀐 뒤 경로를 다시 맞춰 보여 준다
+  const drawRef = useRef(draw);
+  drawRef.current = draw;
+  useEffect(() => {
+    const node = box.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const ro = new ResizeObserver(() => {
+      const naver = window.naver;
+      if (!naver || !map.current) return;
+      map.current.setSize(new naver.maps.Size(node.clientWidth, node.clientHeight));
+      clearTimeout(t);
+      t = setTimeout(() => drawRef.current(), 150);
+    });
+    ro.observe(node);
+    return () => { ro.disconnect(); clearTimeout(t); };
+  }, [failed]);
+
   if (failed) return <>{fallback}</>;
   // 네이버 지도는 넘겨준 div 를 position: relative 로 바꾼다 → 위치 잡는 바깥 div 와 지도 div 를 나눠야 높이가 0 이 되지 않음
   return (
-    <div className={`nvmap ${className}`}>
+    <div ref={box} className={`nvmap ${className}`}>
       <div ref={el} className="nvmap__canvas" />
     </div>
   );

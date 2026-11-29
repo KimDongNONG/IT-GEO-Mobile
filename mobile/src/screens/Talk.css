@@ -55,6 +55,19 @@
 
 .talk__notice { display: flex; gap: 6px; padding: 0 4px; font-size: 12px; line-height: 1.5; letter-spacing: -0.18px; color: var(--sub); }
 .talk__notice .ico { margin-top: 1px; }
+.talk__link { padding: 0; font: inherit; font-weight: 700; color: var(--primary); text-decoration: underline; text-underline-offset: 2px; }
+
+/* 번역 데이터 시트 */
+.tmodel { display: flex; flex-direction: column; }
+.tmodel li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 0 4px; border-bottom: 1px solid var(--line); }
+.tmodel li:last-child { border-bottom: 0; }
+.tmodel li.is-need .tmodel__name { color: var(--primary); }
+.tmodel__name { font-size: 15px; font-weight: 700; letter-spacing: -0.225px; color: var(--text); }
+.tmodel__st { font-size: 13px; color: var(--sub); }
+.tmodel__del { background: var(--el); color: var(--sub); }
+.minibtn:disabled { opacity: .5; }
+.tmodel__go { height: 52px; }
+.tmodel__go:disabled { background: var(--el); color: var(--muted); }
 
 /* 크게 보여주기 */
 .talk__large {

@@ -2,7 +2,11 @@
 .rt { padding: 0 0 calc(var(--tabbar-h) + var(--safe-bottom) + 16px); }
 
 /* ---------- 지도 ---------- */
-.rt__map { position: relative; height: max(380px, 57vh); background: #e9ecf1; }
+.rt { --rt-peek: 72px; }   /* 시트를 내렸을 때 남는 높이 */
+.rt__map { position: relative; height: max(380px, 57vh); background: #e9ecf1; transition: height .25s ease; }
+/* 지도 크게 보기 : 지도가 탭바 위까지 채우고 시트는 한 줄만 */
+.rt.is-full { padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom)); }
+.rt.is-full .rt__map { height: calc(100vh - var(--tabbar-h) - var(--safe-bottom)); }
 /* RouteMap 기본(비율 · 모서리 · 아래 요약 칩)을 이 화면에 맞게 : 지도는 칸을 가득 채우고, 요약은 시트의 칩으로 */
 .rt__map .rmap { position: absolute; inset: 0; aspect-ratio: auto; border-radius: 0; }
 .rt__map .rmap__chip { display: none; }
@@ -25,7 +29,8 @@
 .rt__title-tx { flex: 1; min-width: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.225px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rt__title-cnt { flex: none; font-size: 13px; font-weight: 700; color: var(--primary); }
 /* 오른쪽 아래 : 경로 안내 (시트가 덮는 높이만큼 위로) */
-.rt__guide { position: absolute; z-index: 5; right: 16px; bottom: 106px; }
+.rt__guide { position: absolute; z-index: 5; right: 16px; bottom: 106px; transition: bottom .25s ease; }
+.rt.is-full .rt__guide { bottom: calc(var(--rt-peek) + 16px); }
 
 /* ---------- 하단 시트 ---------- */
 .rt__sheet {
@@ -34,9 +39,18 @@
   background: var(--panel); border-radius: 24px 24px 0 0;
   box-shadow: 0 -4px 20px rgba(16, 24, 40, 0.1);
 }
-.rt__grip { align-self: center; width: 40px; height: 5px; border-radius: 3px; background: #d9dde3; }
+.rt__grip { align-self: center; flex: none; width: 40px; height: 5px; border-radius: 3px; background: #d9dde3; }
+/* 손잡이 : 누르는 곳을 시트 폭 전체로 넓힘 (바깥 여백을 음수로 상쇄해 자리는 그대로) */
+.rt__grab {
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+  margin: -10px calc(-1 * var(--gutter)) -8px; padding: 10px var(--gutter) 8px;
+  touch-action: none; text-align: left;
+}
+.rt.is-full .rt__sheet { height: var(--rt-peek); margin-top: calc(-1 * var(--rt-peek)); padding-bottom: 0; overflow: hidden; }
+.rt.is-full .rt__grab { margin-bottom: 0; padding-bottom: 14px; }
+.rt__peek { flex: none; font-size: 13px; color: var(--sub); }
 .rt__head { display: flex; align-items: center; gap: 10px; }
-.rt__head h2 { flex: 1; font-size: 18px; font-weight: 700; letter-spacing: -0.27px; color: var(--text); }
+.rt__head h2, .rt__ttl { flex: 1; font-size: 18px; font-weight: 700; letter-spacing: -0.27px; color: var(--text); }
 .rt__hint { font-size: 12px; color: var(--primary); }
 .rt__edit { font-size: 14px; font-weight: 700; letter-spacing: -0.21px; color: var(--primary); }
 .rt__empty { padding: 24px 0; font-size: 13px; color: var(--sub); text-align: center; }
