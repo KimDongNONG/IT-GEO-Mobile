@@ -265,7 +265,13 @@ async function step(c: Clip): Promise<number> {
   let s: StatusTO;
   try {
     const res = await requestRaw(`api/mobile/voice/status.do?recordId=${c.recordId}`);
-    if (!res.ok) return later(c, `STATUS_${res.status}`);
+    if (!res.ok) {
+      // 403 FORBIDDEN · 400 NOT_APP_RECORD 처럼 다시 해도 안 되는 거절은 멈추고, 그 밖(5xx 등)은 나중에 다시
+      let body: UploadTO = {};
+      try { body = await res.json(); } catch { /* JSON 아님 */ }
+      if (res.status < 500 && body.code && body.retryable === false) return fail(c, body.code, body.msg);
+      return later(c, body.code || `STATUS_${res.status}`);
+    }
     s = await res.json();
   } catch (e) {
     if (e instanceof AuthError) throw e;
@@ -311,7 +317,7 @@ async function upload(c: Clip): Promise<number> {
     await update(c, { state: 'waiting', code: code || 'QUEUED', tries: 0 });
     return POLL_MS;
   }
-  if (code === 'ALREADY_SAVED') return finish(c);
+  if (code === 'ALREADY_SAVED' || code === 'SAVED') return finish(c);   // SAVED = 서버 동기 설정(app.stt.async=false)에서 바로 변환 완료
   if (body.retryable || res.status >= 500) return later(c, code || `HTTP_${res.status}`);
   return fail(c, code || `HTTP_${res.status}`, body.msg);
 }
