@@ -17,6 +17,7 @@ import Calendar from './screens/Calendar';
 import Done from './screens/Done';
 import Emergency from './components/Emergency';
 import PullToRefresh from './components/PullToRefresh';
+import NetBanner from './components/NetBanner';
 
 // Capacitor 앱 안에서는 파일 기반으로 열리므로 HashRouter를 씀
 export default function App() {
@@ -27,6 +28,8 @@ export default function App() {
           <BackButton />
           <Gate />
           <Toast />
+          {/* 맨 위 고정 : 인터넷 끊김(빨강) · 다시 연결(초록, 5초 뒤 사라짐) */}
+          <NetBanner />
           {/* 긴급신고 SOS : 로그인 화면을 포함한 모든 화면 오른쪽 위 */}
           <Emergency />
         </div>
