@@ -17,7 +17,7 @@
   --muted: #b4bac3;       /* 안내 문구 · 꺼진 숫자 */
   --red: #e5484d;         /* 위험 */
   --white: #ffffff;
-  --dim: rgba(16, 19, 24, 0.45);
+  --dim: rgba(16, 19, 24, 0.55);
 
   --st-before: #22c55e;   /* 조사 전 */
   --st-before-tx: #16a34a;
@@ -35,7 +35,9 @@
   --lv4: #f97316;
   --lv5: #e5484d;
 
-  --shadow: 0 2px 12px rgba(16, 24, 40, 0.06);
+  --shadow: 0 1px 3px rgba(16, 24, 40, 0.10), 0 6px 18px rgba(16, 24, 40, 0.12);   /* 카드 · 떠 있는 버튼 */
+  --shadow-pop: 0 4px 12px rgba(16, 24, 40, 0.14), 0 20px 48px rgba(16, 24, 40, 0.30);   /* 가운데 확인 창 */
+  --shadow-up: 0 -2px 8px rgba(16, 24, 40, 0.08), 0 -10px 32px rgba(16, 24, 40, 0.22);   /* 아래에서 올라오는 시트 · 패널 */
   --gutter: 20px;
   --tabbar-h: 76px;
   --actionbar-h: 92px;

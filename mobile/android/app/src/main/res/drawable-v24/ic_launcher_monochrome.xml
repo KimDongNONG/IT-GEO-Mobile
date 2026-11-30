@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 안드로이드 13 테마 아이콘용 한 가지 색 버전 (색은 폰이 입힌다) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+        <group android:translateX="18" android:translateY="18" android:scaleX="0.36" android:scaleY="0.36">
+            <!-- t (취약 가구원) : 하늘색 -->
+            <path android:pathData="M105.934,89.656L117.846,131.198C120.354,139.943 125.981,143.062 134.726,140.554L139.099,139.3"
+                android:strokeColor="#FFFFFF" android:strokeWidth="25.0196" android:strokeLineCap="round" android:strokeLineJoin="round" />
+            <path android:pathData="M101.232,73.2578C108.477,71.1803 112.667,63.6228 110.589,56.3777C108.512,49.1326 100.954,44.9435 93.709,47.021C86.4639,49.0985 82.2747,56.6559 84.3522,63.901C86.4297,71.1461 93.9872,75.3353 101.232,73.2578Z"
+                android:fillColor="#FFFFFF" />
+            <!-- i (공무원) : 흰색, 팔로 t 를 안아 준다 -->
+            <path android:pathData="M77.2549,92.0019C77.2549,85.0929 71.654,79.4921 64.7451,79.4921C57.8361,79.4921 52.2353,85.0929 52.2353,92.0019V144.316C52.2353,151.225 57.8361,156.825 64.7451,156.825C71.654,156.825 77.2549,151.225 77.2549,144.316V92.0019Z"
+                android:fillColor="#FFFFFF" />
+            <path android:pathData="M64.745,70.3941C72.2821,70.3941 78.3921,64.2841 78.3921,56.7471C78.3921,49.21 72.2821,43.1 64.745,43.1C57.2079,43.1 51.0979,49.21 51.0979,56.7471C51.0979,64.2841 57.2079,70.3941 64.745,70.3941Z"
+                android:fillColor="#FFFFFF" />
+            <path android:pathData="M67.0195,104.511C85.2156,102.995 105.686,98.8252 128.431,92.0017"
+                android:strokeColor="#FFFFFF" android:strokeWidth="19.3333" android:strokeLineCap="round" />
+        </group>
+</vector>
