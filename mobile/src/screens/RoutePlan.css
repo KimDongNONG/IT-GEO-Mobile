@@ -37,7 +37,7 @@
   position: relative; z-index: 6; margin-top: -90px; padding: 10px var(--gutter) 12px;
   display: flex; flex-direction: column; gap: 14px;
   background: var(--panel); border-radius: 24px 24px 0 0;
-  box-shadow: 0 -4px 20px rgba(16, 24, 40, 0.1);
+  box-shadow: var(--shadow-up);
 }
 .rt__grip { align-self: center; flex: none; width: 40px; height: 5px; border-radius: 3px; background: #d9dde3; }
 /* 손잡이 : 누르는 곳을 시트 폭 전체로 넓힘 (바깥 여백을 음수로 상쇄해 자리는 그대로) */
