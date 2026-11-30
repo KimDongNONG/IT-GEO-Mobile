@@ -4,6 +4,9 @@
 //   가구 탭 : 거주자 상태 · 필요한 지원
 //   사진 · 메모 · 녹음 섹션은 두 탭 모두 맨 아래. 녹음은 폰에 보관했다가 기록을 저장하면 서버로 보내 녹취록으로 바꾼다 (lib/voice.ts)
 //   오른쪽 위 '임시 저장' = 폰에 잠깐 보관 (사진 제외), 다시 들어오면 이어서 쓴다
+//   고친 내용은 연결과 상관없이 폰에 자동 임시 저장 (사진 제외). 수정 화면도 다시 열면 이어서 쓴다
+//   인터넷이 끊기면 임시 기록 상태 : 메모칸 위에 닫을 수 없는 안내, '저장하고 완료'를 누르면 바로 토스트로 알리고 막음
+//   다시 연결되면 안내가 사라지고 쓰던 내용 그대로 이어서 저장
 //   '저장하고 완료' → 요인을 다 고르지 않았으면 토스트로 알리고 요인 칸으로 이동, 다 골랐으면 제출 확인 시트(M4)
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -14,6 +17,7 @@ import { FIG, Ico } from '../components/figma';
 import { ActionBar, Bar, Btn, Screen, Sheet } from '../components/ui';
 import { SECTIONS, SUPPORTS } from '../lib/fieldcheck';
 import { MAX_SECONDS, attachClip, clipUrl, discardClip, fmtSec, saveDraftClip, startRecording, useClips, type Clip, type Recording } from '../lib/voice';
+import { useOnline } from '../lib/network';
 import './Record.css';
 
 const RESIDENT: ResidentStatus[] = ['양호', '주의', '긴급', '부재'];
@@ -50,11 +54,24 @@ export default function Record() {
   // 서버 모드는 방문할 때마다 새 기록 (웹 05 타임라인에 한 줄씩 쌓임). 시연 모드는 저장한 기록을 이어서 고침
   //   임시 저장이 있으면 그것부터
   //   수정으로 들어오면 마지막 기록 내용부터 (서버에 이미 올린 사진은 다시 올리지 않으므로 빼고 시작)
+  //     수정하다 저장하지 못한 임시 저장이 있으면 그 내용을 이어서 (사진 · 기록 번호는 마지막 기록 것 그대로)
   const [rec, setRec] = useState<FieldRecord>(() => {
     const last = state.records[buildingId];
-    if (editing && last) return state.mode === 'demo' ? last : { ...last, photos: [], photoIds: undefined, recordId: undefined };
-    return loadDraft(buildingId) ?? ((state.mode === 'demo' && last) || emptyRecord(buildingId));
+    const draft = loadDraft(buildingId);
+    if (editing && last) {
+      const base = state.mode === 'demo' ? last : { ...last, photos: [], photoIds: undefined, recordId: undefined };
+      return draft ? { ...base, ...draft, photos: base.photos, photoIds: base.photoIds, recordId: base.recordId } : base;
+    }
+    return draft ?? ((state.mode === 'demo' && last) || emptyRecord(buildingId));
   });
+  // 고친 내용은 인터넷 연결과 상관없이 폰에 자동 임시 저장 (사진 제외) : 앱이 꺼지거나 연결이 끊겨도 다시 들어오면 이어서 쓴다
+  //   화면을 열기만 하고 아무것도 고치지 않았으면 저장하지 않는다 (서버 모드의 다음 방문이 빈 기록으로 시작하도록)
+  const online = useOnline();
+  const openedRec = useRef(rec);
+  useEffect(() => {
+    if (rec === openedRec.current) return;
+    try { localStorage.setItem(draftKey(buildingId), JSON.stringify({ ...rec, photos: [] })); } catch { /* 저장 공간 없음 : 화면의 내용은 그대로 */ }
+  }, [rec, buildingId]);
   // 처음에는 다 고른 섹션만 접어 둔다
   const [closed, setClosed] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(SECTIONS.map((s) => [s.key, s.items.every((it) => rec.scores[it.key] != null)])));
@@ -74,6 +91,11 @@ export default function Record() {
 
   const submit = async () => {
     if (saving) return;
+    if (!online) {
+      act.toast('인터넷 연결이 끊겨 지금은 저장할 수 없어요. 쓰던 내용은 그대로 두고, 연결되면 이어서 저장해 주세요.');
+      setConfirming(false);
+      return;
+    }
     setSaving('저장하는 중…');
     try {
       const { failedPhotos, recordId } = await act.saveRecord(rec, (done, total) => setSaving(`사진 올리는 중… ${done} / ${total}`));
@@ -123,6 +145,8 @@ export default function Record() {
   const setFactor = (name: string, v: boolean) => setRec((r) => ({ ...r, factorChecks: { ...r.factorChecks, [name]: v } }));
 
   const finish = () => {
+    // 인터넷이 끊겼으면 확인 시트를 열기 전에 바로 알린다 (시트를 연 뒤에 끊기는 경우는 submit 에서 한 번 더 막음)
+    if (!online) { act.toast('인터넷 연결이 끊겨 지금은 저장할 수 없어요. 쓰던 내용은 폰에 그대로 있으니, 연결되면 다시 눌러 주세요.'); return; }
     if (recording) { act.toast('녹음을 먼저 멈춰 주세요.'); return; }
     if (!factorsReady) {
       act.toast(`사전 탐지 요인을 모두 골라 주세요. (${picked} / ${factors.length})`);
@@ -164,6 +188,12 @@ export default function Record() {
           ))}
         </ul>
         <VoiceBox bldId={b.id} clip={voice} demo={state.mode === 'demo'} onRecording={setRecording} />
+        {!online && (
+          <p className="rec__offline" role="status">
+            <span className="rec__offline-dot" aria-hidden />
+            임시기록 중입니다. 웹으로 연동되지 않습니다.
+          </p>
+        )}
         <textarea
           className="rec__memo"
           value={rec.memo}
