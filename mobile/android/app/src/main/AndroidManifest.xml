@@ -41,6 +41,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- 현장 기록 사진 촬영 · 길찾기 현재 위치 -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 현장 녹음 (웹뷰 MediaRecorder) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

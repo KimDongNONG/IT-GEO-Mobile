@@ -25,7 +25,8 @@ export function setAuthLostHandler(fn: (() => void) | null) {
 
 export const url = (path: string) => `${API_BASE}/${path.replace(/^\//, '')}`;
 
-async function request(path: string, init?: RequestInit): Promise<Response> {
+/** 401(로그인 풀림)만 처리하고, 그 밖의 응답은 상태 코드와 상관없이 그대로 돌려준다 (녹음 업로드처럼 본문의 code 가 필요할 때) */
+export async function requestRaw(path: string, init?: RequestInit): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(url(path), { credentials: 'include', ...init });
@@ -38,6 +39,11 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
     try { msg = (await res.json()).msg ?? msg; } catch { /* 본문 없음 */ }
     throw path.includes('login.do') ? new ApiError(msg) : new AuthError();
   }
+  return res;
+}
+
+async function request(path: string, init?: RequestInit): Promise<Response> {
+  const res = await requestRaw(path, init);
   if (!res.ok) {
     let msg = `서버 오류 (${res.status})`;
     try { msg = (await res.json()).msg ?? msg; } catch { /* JSON 아님 */ }

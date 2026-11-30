@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { ARCHIVE, ARCHIVE_COUNTS, BUILDINGS, DEMO_HH, GROUPS, RECORDS, demoSchedule } from '../data/mock';
 import type { ArchiveItem, Building, FieldRecord, Group, HistoryRow, ScheduleItem } from '../data/types';
 import { AuthError, setAuthLostHandler } from '../api/client';
+import { startVoiceSync, stopVoiceSync } from '../lib/voice';
 import * as W from '../api/itgeo';
 import { fmtAt } from '../lib/fieldcheck';
 
@@ -199,7 +200,7 @@ export interface Actions {
   remove: (groupId: string, buildingId: string) => Promise<void>;
   replace: (groupId: string, oldId: string, archiveId: string) => Promise<void>;
   add: (groupId: string, archiveIds: string[]) => Promise<void>;
-  saveRecord: (rec: FieldRecord, onPhoto?: (done: number, total: number) => void) => Promise<{ failedPhotos: number }>;
+  saveRecord: (rec: FieldRecord, onPhoto?: (done: number, total: number) => void) => Promise<{ failedPhotos: number; recordId?: number }>;
   loadBuilding: (buildingId: string) => Promise<void>;
   loadSchedule: (month: string, start: string, end: string) => Promise<void>;
   loadDay: (date: string) => Promise<void>;
@@ -272,6 +273,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     });
     return () => setAuthLostHandler(null);
   }, []);
+
+  // 현장 녹음 업로드 · 변환 상태 확인 : 서버 로그인 중에만 (앱을 다시 켜면 보관 중인 녹음부터 이어서)
+  useEffect(() => {
+    if (state.mode !== 'server') return;
+    startVoiceSync((msg) => dispatch({ type: 'toast', msg }));
+    return () => stopVoiceSync();
+  }, [state.mode]);
 
   const act = useMemo<Actions>(() => {
     const isServer = () => ref.current.mode === 'server';
@@ -349,7 +357,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         await load().catch(() => undefined);
         // 서버에 저장된 사진 번호까지 다시 읽기
         await a.loadBuilding(rec.buildingId).catch(() => undefined);
-        return { failedPhotos };
+        return { failedPhotos, recordId };
       },
       async loadBuilding(buildingId) {
         if (!isServer()) return;

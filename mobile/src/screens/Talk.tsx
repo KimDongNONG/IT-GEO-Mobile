@@ -2,7 +2,7 @@
 //   입력 번역 | 자주 쓰는 표현
 //   입력 번역 = 문장 직접 입력(언어 두 개 · 바꾸기 · 마이크 · 글씨 크게 보기) → 번역하기 → 결과 카드
 //   자주 쓰는 표현 = 준비된 문장을 누르면 결과 카드에 그 언어로
-//   결과 카드 = 번역문 + 한글 발음, 복사 · 읽어주기(폰 음성 합성) · 큰 글씨. 처음엔 다국어 안내 문구가 보인다
+//   결과 카드 = 번역문 + 한글 발음, 복사 · 읽어주기(폰 음성 엔진, lib/tts.ts) · 큰 글씨. 처음엔 다국어 안내 문구가 보인다
 //   입력 번역은 폰 안의 번역기(ML Kit)로 한다. 언어별 번역 데이터가 없으면 받기 시트를 띄운다
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store/AppStore';
@@ -10,6 +10,7 @@ import { Ico } from '../components/figma';
 import { Screen, Segment, Sheet, TabBar } from '../components/ui';
 import { ALL_LANGS, GREETING, LANGS, PHRASES, langCode, langName, phraseIn, ttsCode, type AnyLang } from '../data/talk';
 import { ModelMissing, canTranslate, deleteLang, downloadLangs, downloadedLangs, translate } from '../lib/translate';
+import { TtsLangMissing, openTtsInstall, speakText, stopSpeaking } from '../lib/tts';
 import './Talk.css';
 
 /** 결과 카드에 보일 것 : 준비된 표현(언어를 바꾸면 따라 바뀜) 또는 직접 번역한 문장 */
@@ -52,14 +53,16 @@ export default function Talk() {
       setBusy(false);
     }
   };
-  const speak = (s: string, l: AnyLang) => {
+  const speak = async (s: string, l: AnyLang) => {
     if (!s.trim()) return;
-    if (!('speechSynthesis' in window)) { act.toast('이 기기에서는 읽어주기를 쓸 수 없어요.'); return; }
-    const u = new SpeechSynthesisUtterance(s);
-    u.lang = ttsCode(l);
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
+    try {
+      await speakText(s, ttsCode(l), langName(l), act.toast);
+    } catch (e) {
+      act.toast(e instanceof Error ? e.message : '읽어주지 못했어요.');
+      if (e instanceof TtsLangMissing) openTtsInstall();
+    }
   };
+  useEffect(() => () => stopSpeaking(), []);   // 화면을 떠나면 읽기 멈춤
   const copy = async () => {
     try { await navigator.clipboard.writeText(out.text); act.toast('복사했어요.'); } catch { act.toast('복사하지 못했어요.'); }
   };

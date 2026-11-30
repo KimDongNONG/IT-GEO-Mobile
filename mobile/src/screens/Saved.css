@@ -33,3 +33,5 @@
 .saved__next-tx p { font-size: 16px; font-weight: 700; letter-spacing: -0.24px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .saved__next-tx small { font-size: 13px; letter-spacing: -0.195px; color: var(--sub); }
 .saved__nav { flex: none; height: 40px; font-size: 14px; }
+
+.saved__row b.is-red { color: var(--red); }
