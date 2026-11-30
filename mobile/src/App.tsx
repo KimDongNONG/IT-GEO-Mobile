@@ -17,6 +17,7 @@ import Calendar from './screens/Calendar';
 import Done from './screens/Done';
 import Emergency from './components/Emergency';
 import PullToRefresh from './components/PullToRefresh';
+import TempNotes from './components/TempNotes';
 
 // Capacitor 앱 안에서는 파일 기반으로 열리므로 HashRouter를 씀
 export default function App() {
@@ -62,6 +63,8 @@ function Gate() {
     <>
           {/* 화면 맨 위에서 아래로 당기면 새로고침 */}
           <PullToRefresh />
+          {/* 인터넷이 끊기면 왼쪽에 임시 기록 탭 (폰에만 보관 → 현장 기록 메모칸에 [임시]로) */}
+          <TempNotes />
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/archive" element={<Archive />} />

@@ -3,6 +3,7 @@
 //   건물 탭 : 섹션 카드(안전 · 위생)마다 1~5 점 큰 버튼 (1 양호 ~ 5 위험). 다 고른 섹션은 접히고 초록 체크
 //   가구 탭 : 거주자 상태 · 필요한 지원
 //   사진 · 메모 섹션은 두 탭 모두 맨 아래. 오른쪽 위 '임시 저장' = 폰에 잠깐 보관 (사진 제외), 다시 들어오면 이어서 쓴다
+//   인터넷이 끊긴 동안 '임시 기록' 탭에 적은 이 건물 기록은 열 때 메모칸 끝에 [임시] 줄로 들어가고, 저장하면 폰에서 지운다
 //   '저장하고 완료' → 요인을 다 고르지 않았으면 토스트로 알리고 요인 칸으로 이동, 다 골랐으면 제출 확인 시트(M4)
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -12,6 +13,8 @@ import { useStore } from '../store/AppStore';
 import { FIG, Ico } from '../components/figma';
 import { ActionBar, Bar, Btn, Screen, Sheet } from '../components/ui';
 import { SECTIONS, SUPPORTS } from '../lib/fieldcheck';
+import { mergeIntoMemo, removeTempNotes, tempNotesFor, useTempNotes } from '../lib/tempNotes';
+import '../components/TempNotes.css';
 import './Record.css';
 
 const RESIDENT: ResidentStatus[] = ['양호', '주의', '긴급', '부재'];
@@ -48,11 +51,32 @@ export default function Record() {
   // 서버 모드는 방문할 때마다 새 기록 (웹 05 타임라인에 한 줄씩 쌓임). 시연 모드는 저장한 기록을 이어서 고침
   //   임시 저장이 있으면 그것부터
   //   수정으로 들어오면 마지막 기록 내용부터 (서버에 이미 올린 사진은 다시 올리지 않으므로 빼고 시작)
+  //   이 건물의 임시 기록(인터넷이 끊긴 동안 적은 것)은 메모칸 끝에 [임시] 줄로
+  const mergedTemp = useRef<string[]>([]);
   const [rec, setRec] = useState<FieldRecord>(() => {
     const last = state.records[buildingId];
-    if (editing && last) return state.mode === 'demo' ? last : { ...last, photos: [], photoIds: undefined, recordId: undefined };
-    return loadDraft(buildingId) ?? ((state.mode === 'demo' && last) || emptyRecord(buildingId));
+    let r: FieldRecord;
+    if (editing && last) r = state.mode === 'demo' ? last : { ...last, photos: [], photoIds: undefined, recordId: undefined };
+    else r = loadDraft(buildingId) ?? ((state.mode === 'demo' && last) || emptyRecord(buildingId));
+    const temp = tempNotesFor(buildingId);
+    if (!temp.length) return r;
+    mergedTemp.current = temp.map((n) => n.id);
+    return { ...r, memo: mergeIntoMemo(r.memo ?? '', temp) };
   });
+  // 화면을 연 뒤에 이 건물로 적은 임시 기록도 이어서 붙인다
+  const tempAll = useTempNotes();
+  useEffect(() => {
+    const fresh = tempAll.filter((n) => n.buildingId === buildingId && !mergedTemp.current.includes(n.id));
+    if (!fresh.length) return;
+    mergedTemp.current = [...mergedTemp.current, ...fresh.map((n) => n.id)];
+    setRec((r) => ({ ...r, memo: mergeIntoMemo(r.memo, fresh) }));
+  }, [tempAll, buildingId]);
+  const unassigned = tempAll.filter((n) => n.buildingId === null && !mergedTemp.current.includes(n.id));
+  const attachUnassigned = () => {
+    mergedTemp.current = [...mergedTemp.current, ...unassigned.map((n) => n.id)];
+    setRec((r) => ({ ...r, memo: mergeIntoMemo(r.memo, unassigned) }));
+    act.toast(`건물 미지정 임시 기록 ${unassigned.length}건을 메모칸에 붙였어요.`);
+  };
   // 처음에는 다 고른 섹션만 접어 둔다
   const [closed, setClosed] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(SECTIONS.map((s) => [s.key, s.items.every((it) => rec.scores[it.key] != null)])));
@@ -73,6 +97,8 @@ export default function Record() {
       const { failedPhotos } = await act.saveRecord(rec, (done, total) => setSaving(`사진 올리는 중… ${done} / ${total}`));
       if (failedPhotos) act.toast(`사진 ${failedPhotos}장은 올리지 못했어요. 기록은 저장됐어요.`);
       try { localStorage.removeItem(draftKey(b.id)); } catch { /* 무시 */ }
+      removeTempNotes(mergedTemp.current);   // 메모와 함께 서버로 갔으니 폰의 임시 기록은 지운다
+      mergedTemp.current = [];
       if (editing) {
         // 수정은 확인 결과 화면으로 돌아간다 (서버 모드는 새 기록으로 쌓여서 웹 기록 타임라인에도 한 줄 추가됨)
         act.toast('수정한 내용을 저장했어요.');
@@ -154,6 +180,12 @@ export default function Record() {
             </li>
           ))}
         </ul>
+        {unassigned.length > 0 && (
+          <div className="rec__tmp">
+            <span>건물을 정하지 않은 임시 기록 {unassigned.length}건</span>
+            <button type="button" onClick={attachUnassigned}>메모에 붙이기</button>
+          </div>
+        )}
         <textarea
           className="rec__memo"
           value={rec.memo}
