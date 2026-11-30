@@ -5,7 +5,7 @@
 //   사진 · 메모 · 녹음 섹션은 두 탭 모두 맨 아래. 녹음은 폰에 보관했다가 기록을 저장하면 서버로 보내 녹취록으로 바꾼다 (lib/voice.ts)
 //   오른쪽 위 '임시 저장' = 폰에 잠깐 보관 (사진 제외), 다시 들어오면 이어서 쓴다
 //   고친 내용은 연결과 상관없이 폰에 자동 임시 저장 (사진 제외). 수정 화면도 다시 열면 이어서 쓴다
-//   인터넷이 끊기면 임시 기록 상태 : 메모칸 위에 닫을 수 없는 안내, '저장하고 완료'는 막힘
+//   인터넷이 끊기면 임시 기록 상태 : 메모칸 위에 닫을 수 없는 안내, '저장하고 완료'를 누르면 바로 토스트로 알리고 막음
 //   다시 연결되면 안내가 사라지고 쓰던 내용 그대로 이어서 저장
 //   '저장하고 완료' → 요인을 다 고르지 않았으면 토스트로 알리고 요인 칸으로 이동, 다 골랐으면 제출 확인 시트(M4)
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -145,6 +145,8 @@ export default function Record() {
   const setFactor = (name: string, v: boolean) => setRec((r) => ({ ...r, factorChecks: { ...r.factorChecks, [name]: v } }));
 
   const finish = () => {
+    // 인터넷이 끊겼으면 확인 시트를 열기 전에 바로 알린다 (시트를 연 뒤에 끊기는 경우는 submit 에서 한 번 더 막음)
+    if (!online) { act.toast('인터넷 연결이 끊겨 지금은 저장할 수 없어요. 쓰던 내용은 폰에 그대로 있으니, 연결되면 다시 눌러 주세요.'); return; }
     if (recording) { act.toast('녹음을 먼저 멈춰 주세요.'); return; }
     if (!factorsReady) {
       act.toast(`사전 탐지 요인을 모두 골라 주세요. (${picked} / ${factors.length})`);
