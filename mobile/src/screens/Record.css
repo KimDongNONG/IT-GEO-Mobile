@@ -107,6 +107,14 @@
   background: var(--el); font-size: 14px; letter-spacing: -0.21px; color: var(--text);
 }
 .rec__memo::placeholder { color: var(--muted); }
+/* 인터넷 끊김(임시 기록) 안내 : 메모칸 바로 위, 닫기 없음 */
+.rec__offline {
+  display: flex; align-items: center; gap: 8px; margin: 0;
+  padding: 10px 12px; border-radius: 10px;
+  background: #fdecec; border: 1px solid var(--red);
+  font-size: 13px; font-weight: 700; color: var(--red); line-height: 1.4;
+}
+.rec__offline-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--red); }
 .rec__memo:focus { outline: 1.5px solid var(--primary); }
 .rec__pick { display: flex; flex-direction: column; gap: 8px; }
 .rec__pick .btn { height: 56px; justify-content: flex-start; gap: 12px; padding: 0 18px; }

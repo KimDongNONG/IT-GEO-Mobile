@@ -1,0 +1,21 @@
+/* 연결 상태 알림 : 앱 폭(최대 480px) 맨 위 고정. 상태 표시줄(safe-top) 바로 아래 32px */
+:root { --netbar-h: 32px; }
+.netbar {
+  position: fixed; z-index: 90; top: 0; left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 480px;
+  height: calc(var(--safe-top) + var(--netbar-h)); padding-top: var(--safe-top);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  color: var(--white); font-size: 13px; font-weight: 700; letter-spacing: -0.2px;
+  transition: background-color .3s ease;
+}
+.netbar--off { background: var(--red); }
+.netbar--back { background: #16a34a; }
+.netbar__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--white); }
+.netbar--off .netbar__dot { animation: netblink 1.2s ease-in-out infinite; }
+@keyframes netblink { 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .netbar--off .netbar__dot { animation: none; } .netbar { transition: none; } }
+
+/* 알림이 떠 있는 동안 : 화면 위쪽 기준(--top)과 긴급신고 버튼을 알림 아래로 */
+html.net-on, html.net-on [class] { --top: max(calc(var(--safe-top) + var(--netbar-h) + 8px), 40px); }
+html.net-on .sos { top: var(--top); }
+html.net-on .sos--below { top: calc(var(--top) + 54px); }
