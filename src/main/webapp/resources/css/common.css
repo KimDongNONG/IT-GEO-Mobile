@@ -16,7 +16,7 @@
   --primary:   #448ede;   /* 메인 컬러 */
   --primary-h: #3a7cc6;
   --btn-light: #d4d4d8;   /* 흰색 채움 버튼 (가중치 조정) */
-  --danger:    #e5484d;
+  --danger:    var(--primary);   /* 2026-11-29 다예 : 빨간색 안 씀 → 메인 파랑 (예전 #e5484d) */
   --warn:      #f0a030;
   --ok:        #3fb950;
   --tip-bg:    #24262b;   /* 공통 툴팁 말풍선 (data-tip) */
@@ -52,7 +52,7 @@
   --primary-tint: rgba(31,79,154,.12);
   --btn-light: #1c1c18;   /* "가중치 조정" 처럼 다크에서 흰 채움이던 버튼 → 라이트에선 진한 채움 + 흰 글자 */
   --btn-light-h: #33332d;
-  --danger:    #c62a32;
+  --danger:    var(--primary);   /* 2026-11-29 : 빨간색 안 씀 (예전 #c62a32) */
   --warn:      #c27a0c;
   --shadow:    0 2px 10px rgba(30,28,20,.08);
   color-scheme: light;
@@ -104,6 +104,11 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   white-space: nowrap;
 }
 .app-header .brand-logo { font-size: 19px; }
+/* 로고 이미지 (2026-11-27) : 364×93 원본을 높이 26px 로. 라이트/다크 중 하나만 */
+.app-header .brand-img { height: 26px; width: auto; display: block; }
+.brand-img-dark { display: none !important; }
+:root[data-theme="dark"] .brand-img-light { display: none !important; }
+:root[data-theme="dark"] .brand-img-dark { display: block !important; }
 .app-header .brand-sub { font-size: 12px; color: var(--text-2); }
 .header-right .btn { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 500; border-color: var(--line); gap: 6px; }
 
@@ -181,6 +186,8 @@ body.dragging #map { pointer-events: none; }
 .btn-light:hover { background: var(--btn-light-h); }
 .btn-primary { background: var(--primary); color: #fff; }
 .btn-primary:hover { background: var(--primary-h); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { filter: brightness(1.1); }
 .btn-line { background: transparent; border-color: var(--line); }
 .btn-line:hover { background: var(--bg-hover); }
 .btn-sm { height: 34px; padding: 0 14px; font-size: 13px; font-weight: 500; }
@@ -304,6 +311,14 @@ input[type=range] { accent-color: var(--primary); }
 .map-ctrl button:hover { background: var(--bg-hover); }
 
 /* ---------- 데이터 업데이트 (2차 11-17) : 헤더 버튼 진행 표시 + 모달 (include/dataupdate-modal.jspf · js/dataupdate-modal.js) ---------- */
+/* 최종 업데이트 (2026-11-27) : 헤더 데이터 업데이트 버튼 왼쪽. 업데이트 성공 직후 3초만 초록 점 (애니메이션 없음) */
+.du-time { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-3); white-space: nowrap; }
+.du-time b { font-weight: 600; color: var(--text-2); }
+.du-time .du-ok-dot { display: none; width: 7px; height: 7px; border-radius: 50%; background: #3e9e5a; }
+.du-time.just .du-ok-dot { display: inline-block; }
+.du-time.just b { color: #3e9e5a; }
+.du-updated { margin-top: 4px; font-size: 12px; color: var(--text-3); }
+.du-updated b { font-weight: 600; color: var(--text-2); }
 .du-open { position: relative; overflow: hidden; }
 .du-open.running { border-color: var(--primary); color: var(--text); }
 .du-hbar { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--primary); transition: width .4s; }

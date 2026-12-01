@@ -21,7 +21,12 @@
 <div class="d-body">
   <%-- 점수 구성 (2차 K) : 묶음 줄을 누르면 요인별 표가 펼쳐진다. 그리기는 map-panel.js scoreRow --%>
   <h4>점수 구성 <span class="sc-total" id="dScoreTotal"></span></h4>
+  <%-- K-1 A안 (2026-11-29) : 총점 띠(0~100, 세로선 평균 · 기준 80, 80 이상 "우선확인 후보") → 영역 막대 4줄(높을수록 진한 색 + 평균선) → 범례 한 줄. map-panel.js renderBand · barHtml --%>
+  <div class="sc-band" id="dScoreBand" hidden></div>
   <div class="sc-list" id="dScoreItems"></div>
+  <div class="sc-legend" id="dScoreLegend" hidden></div>
+  <%-- 기상 시나리오 안내 (2026-11-24, 모델 B) : 폭우 = 침수 기록 · 지하층 보유, 한파 = 사용승인 연도와 현장확인 사유. map-panel.js renderScen --%>
+  <div class="d-scen-note" id="dScenNote" hidden></div>
 
   <h4>건물 정보 (건축물대장)</h4>
   <table class="d-info"><tbody id="dInfo"></tbody></table>
@@ -56,14 +61,21 @@
     </div>
     <div class="modal-body">
       <div class="rm-notice"><span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9.5" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>개인정보 열람 기록이 남아요 · <span id="rmViewer"></span></span><span class="muted">업무 목적 외 사용 금지</span></div>
-      <p class="rm-legend muted">취약 유형 = 가구원 전체 요인 · <span class="tag benefit">점선</span> = 수급 확인용(기초생활·차상위·기초연금) · 복지 연계 = 행복e음 지원연계 → 처리결과 원본 값</p>
+      <%-- 2026-11-29 (revision 2-1) : 소득 구간 · 위기 신호 두 칸 + [가점 순 | 위기 신호 순] + 줄을 누르면 "확인해 볼 제도"와 원래 값 5묶음 (map-panel.js rmRow · rmDetail) --%>
+      <div class="rm-toolbar">
+        <p class="rm-legend muted">취약 유형 = 가구원 전체 요인 · <span class="tag benefit">점선</span> = 수급 확인용(기초생활·차상위·기초연금) · 복지 연계 = 행복e음 지원연계 → 처리결과 원본 값 · 줄을 누르면 확인해 볼 제도</p>
+        <div class="seg rm-sort" id="rmSort" role="group" aria-label="정렬">
+          <button type="button" data-sort="priority" class="on" title="가구 가점 순 (서버 순서 그대로)">가점 순</button>
+          <button type="button" data-sort="crisis" title="소득 기준중위 75% 이하 먼저 → 위기 신호 수 → 소득 낮은 순">위기 신호 순</button>
+        </div>
+      </div>
       <%-- 열 폭 고정 (2차 M) : 순위 · 층수(지시문은 56px 인데 "지하층" 이 잘려서 76px) · 세대주 · 연령대 · 가구 구성 · 취약 유형(나머지 전부) · 복지 연계. 짧은 칸은 한 줄, 취약 유형만 칩 단위로 줄바꿈 --%>
       <table class="rm-tbl">
-        <colgroup><col style="width:76px"><col style="width:76px"><col style="width:68px"><col style="width:64px"><col style="width:124px"><col><col style="width:150px"></colgroup>
-        <thead><tr><th>순위</th><th>층수</th><th>세대주</th><th>연령대</th><th>가구 구성</th><th>취약 유형</th><th>복지 연계</th></tr></thead>
+        <colgroup><col style="width:76px"><col style="width:76px"><col style="width:68px"><col style="width:64px"><col style="width:112px"><col style="width:168px"><col><col><col style="width:130px"></colgroup>
+        <thead><tr><th>순위</th><th>층수</th><th>세대주</th><th>연령대</th><th>가구 구성</th><th>소득 구간</th><th>위기 신호</th><th>취약 유형</th><th>복지 연계</th></tr></thead>
         <tbody id="rmRows"></tbody>
       </table>
     </div>
-    <div class="modal-foot"><button type="button" class="btn btn-line" id="rmClose2">닫기</button></div>
+    <div class="modal-foot"><span class="rm-demo">시연용 가상 데이터</span><button type="button" class="btn btn-line" id="rmClose2">닫기</button></div>
   </div>
 </div>

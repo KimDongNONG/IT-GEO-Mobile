@@ -58,7 +58,7 @@ public class ArchiveController {
 		model.addAttribute("dongTree", mapService.getDongTree(c.getGu()));                      // 법정동 → 행정동
 		model.addAttribute("useList", archiveService.getArchiveUseList(member.getUserId(), c.getGu()));
 		model.addAttribute("filterQs", filterQs(req));                                           // 탭 · 페이지 링크가 필터를 유지
-		model.addAttribute("factorOpts", ArchiveService.FILTER_FACTOR_LABELS);
+		model.addAttribute("factorOpts", ArchiveService.filterFactorLabels());   // 모델 B = 영역 4개, legacy = 요인 7개
 		model.addAttribute("factorsSel", csv(c.getFactors()));                                   // ",ugrnd,flood," (JSP fn:contains 용)
 		model.addAttribute("bandsSel", csv(c.getBands()));
 		model.addAttribute("visitsSel", csv(c.getVisits()));
@@ -89,7 +89,7 @@ public class ArchiveController {
 		MemberTO member = member(session);
 		int n = archiveService.deleteArchive(member.getUserId(), factorIds);
 		int asked = factorIds == null ? 0 : factorIds.size();
-		ra.addFlashAttribute("msg", n + "건을 보관함에서 뺐습니다." + (asked > n ? " (현장확인 리스트에 담긴 " + (asked - n) + "건은 남겨 둠)" : ""));
+		ra.addFlashAttribute("msg", n + "건을 보관함에서 뺐습니다." + (asked > n ? " (방문 리스트에 담긴 " + (asked - n) + "건은 남겨 둠)" : ""));
 		return "redirect:archive.do";
 	}
 

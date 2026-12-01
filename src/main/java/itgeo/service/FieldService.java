@@ -190,20 +190,24 @@ public class FieldService {
 		String fixed = userGu != null && !userGu.isBlank() ? userGu : listGu;
 		List<String> gus = factorIds.isEmpty() ? new ArrayList<>() : dao.getFactorSggList(factorIds);
 		if (gus.size() > 1)
-			throw new IllegalArgumentException("현장확인 리스트에는 한 구 안의 건물만 담을 수 있습니다. 구가 다른 건물은 따로 리스트를 만들어 주세요.");
+			throw new IllegalArgumentException("방문 리스트에는 한 구 안의 건물만 담을 수 있습니다. 구가 다른 건물은 따로 리스트를 만들어 주세요.");
 		if (fixed != null && !gus.isEmpty() && !fixed.equals(gus.get(0)))
 			throw new IllegalArgumentException(ArchiveService.guName(fixed) + " 리스트에는 " + ArchiveService.guName(gus.get(0)) + " 건물을 담을 수 없습니다.");
 		return fixed != null ? fixed : gus.isEmpty() ? null : gus.get(0);
 	}
 
 	/** 05 현장 확인 결과 입력 (ArchiveService 가 plan 을 확인한 뒤 부른다) : visit_history 1건 + survey_record 1건 */
+	@Transactional   // 둘 중 하나가 실패하면 둘 다 취소 (2026-11-27)
 	public void addCheck(FieldCheckTO c) {
 		dao.addVisit(c);
 		dao.addRecord(c);
 	}
 
-	// 확인 완료 처리 : visit_history 1건 + survey_record 1건
+	// 리스트 화면의 [확인 완료] 버튼 : visit_history 1건 + survey_record 1건. 방문 결과가 정해진 값이 아니면 IllegalArgumentException
+	@Transactional
 	public boolean checkItem(FieldCheckTO c) {
+		if (c.getResult() == null || c.getResult().isBlank()) c.setResult("MET");
+		if (!ArchiveService.VISIT_RESULTS.contains(c.getResult())) throw new IllegalArgumentException("방문 결과를 확인해 주세요.");
 		FieldListTO f = dao.getField(c.getSurveyId(), c.getUserId(), null);
 		if (f == null) return false;
 		for (FieldItemTO it : dao.getFieldItemList(c.getSurveyId())) {

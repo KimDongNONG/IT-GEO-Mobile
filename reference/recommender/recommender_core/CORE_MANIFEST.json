@@ -1,0 +1,13 @@
+{
+  "source": "ITGEO_SIM_202611_SKLEARN (1단계 scikit-learn 실험 폴더, 2026-11-25 검증본)",
+  "note": "아래 파일은 1단계 폴더에서 그대로 복사했다. 내용을 고치면 /health 의 core.matches 가 false 가 된다.",
+  "files": {
+    "scripts/visit_recommender.py": "6ccad75602a8f1845988f3b02eb9880403d07fc6f8a25e8bc1797a69ee22607e",
+    "scripts/recommend.py": "300092c539f780a67f148f5052e87196978debe3cc5e83fe388e50869b49dd8b",
+    "scripts/spatial_clustering.py": "f8034262aa46e43fc42e575ca38a0b267f49eea4e275581db5a9df61398255b6",
+    "scripts/priority_rules.py": "c5b58c5c8e673b12c3e5bc42ce97c34a95c3535d39100c5907742df34d2eca2b",
+    "scripts/legacy_kmeans.py": "7f15a5c15e456510c0bf6fe41fa0820514456763275ad7b080cb1a00c76332e4",
+    "scripts/common.py": "3ed75c0d9c2f273ebe1072110c89128961d248976838a4601cf3be3373ad7b40",
+    "config/simulation_config.json": "af9ba55369020d186241728fd240c5866393a71b08d5f0625e2aa1aa45ce4ba0"
+  }
+}

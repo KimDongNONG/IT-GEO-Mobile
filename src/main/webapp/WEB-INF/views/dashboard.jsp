@@ -19,7 +19,8 @@
 <body>
 <%@ include file="/WEB-INF/views/include/header.jspf" %>
 
-<%-- 화면 고정 + 내부 스크롤 (pages.css .page-scroll) : .dash2 는 최대 폭(1600px)이 있어 바깥 감싸개가 스크롤한다 → 스크롤바는 창 오른쪽 끝, 양옆 여백에서도 휠이 먹는다 --%>
+<%-- 화면 고정 + 내부 스크롤 (pages.css .page-scroll) : .dash2 는 바깥 감싸개 높이(헤더 아래 남은 높이)에 꽉 맞춰 스크롤 없이 한 화면에 들어간다.
+     넘치는 목록은 카드 안에서만 스크롤. 창이 .dash2 최소 높이보다 낮을 때만 바깥 감싸개가 스크롤한다 (스크롤바는 창 오른쪽 끝) --%>
 <div class="page-scroll">
 <div class="page dash2">
   <%-- ① 날씨 : 기온 → 특보(있을 때만) → 기상청 HH:00 --%>
@@ -68,7 +69,7 @@
       <h3 class="d2-title">이어서 보기</h3>
       <div class="cont-list">
         <c:forEach var="r" items="${d.recent}">
-          <c:set var="tabNm" value="${r.menu == 'map' ? '취약공간 분석 지도' : r.menu == 'field' ? '현장 확인 리스트' : '보관함'}"/>
+          <c:set var="tabNm" value="${r.menu == 'map' ? '취약시설 분석' : r.menu == 'field' ? '방문 리스트' : '보관함'}"/>
           <a class="cont-item" href="${ctx}/<c:out value='${r.url}'/>">
             <i class="cont-ico ico-${r.menu}" aria-hidden="true"></i>
             <span class="cont-txt">

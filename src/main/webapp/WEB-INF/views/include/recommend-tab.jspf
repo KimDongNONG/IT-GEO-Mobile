@@ -1,0 +1,112 @@
+<%--
+  추천받기 탭 (최종 시안 6안, 2026-11-26). fieldedit.jsp 가 새 리스트를 만들 때만 include 한다.
+  왼쪽 = 추천 조건, 오른쪽 = 추천 결과 · 저장. 지도는 fieldedit.jsp 아래쪽의 지도를 같이 쓴다.
+  동작은 resources/js/field-recommend.js, 모양은 resources/css/field-recommend.css.
+  추천받기만으로는 아무것도 저장되지 않는다. 확인 창의 [저장] 을 눌러야 리스트와 업무 캘린더에 들어간다.
+--%>
+<div class="fe-grid rec-grid only-rec" id="recPane">
+
+  <%-- ===== 왼쪽 : 추천 조건 ===== --%>
+  <div class="card rec-cond">
+    <div class="card-head fe-tabhead">
+      <div class="fe-tabs" role="tablist" aria-label="리스트를 만드는 방법">
+        <button type="button" role="tab" class="active" aria-selected="true" data-tab="rec">추천받기 <b id="recTabCnt"></b></button>
+        <button type="button" role="tab" aria-selected="false" data-tab="pick">보관함에서 직접 고르기</button>
+      </div>
+    </div>
+
+    <div class="rec-lead">
+      <b>보관함 건물 가운데 이번에 갈 곳을 골라 드립니다.</b>
+      <small id="recLeadSub">조건은 기본값으로 채워 두었습니다. 그대로 추천받아도 됩니다.</small>
+    </div>
+
+    <form class="rec-form" id="recForm" autocomplete="off">
+      <label class="rec-field">
+        <span>기준일 <small id="recDow"></small></span>
+        <input type="date" class="field" id="recDate" name="targetDate" required>
+      </label>
+
+      <%-- 방문 수 : 자주 쓰는 3 ~ 6곳은 버튼, 그 밖(1 ~ 10곳)은 [기타] 에서 고른다. 서버가 받는 범위(1 ~ 10)는 그대로다 --%>
+      <div class="rec-field">
+        <span id="recCountLabel">방문 수</span>
+        <div class="seg" id="recCountSeg" role="group" aria-labelledby="recCountLabel">
+          <c:forEach var="n" begin="3" end="6">
+            <button type="button" data-count="${n}" class="${n == 5 ? 'on' : ''}" aria-pressed="${n == 5}">${n}</button>
+          </c:forEach>
+          <select id="recCountMore" title="다른 방문 수 (1 ~ 10곳)" aria-label="다른 방문 수">
+            <option value="">기타</option>
+            <c:forEach var="n" begin="1" end="10">
+              <c:if test="${n < 3 or n > 6}"><option value="${n}">${n}곳</option></c:if>
+            </c:forEach>
+          </select>
+        </div>
+        <input type="hidden" id="recCount" name="visitCount" value="5">
+      </div>
+
+      <%-- 구청 계정은 소속 구로 정해져 있다. 시청 계정만 구를 고른다 (한 리스트 = 한 구) --%>
+      <c:if test="${not sessionScope.loginMember.guUser}">
+        <label class="rec-field">
+          <span>구</span>
+          <select class="field" id="recGu" name="sggCd">
+            <option value="11530">구로구</option><option value="11470">양천구</option><option value="11560">영등포구</option>
+          </select>
+        </label>
+      </c:if>
+
+      <div class="rec-field">
+        <span id="recScenLabel">점수 기준</span>
+        <div class="seg" id="recScenario" role="group" aria-labelledby="recScenLabel">
+          <button type="button" class="on" aria-pressed="true" data-scenario="base" title="기본 B 로 저장한 건물끼리 비교">기본</button>
+          <button type="button" aria-pressed="false" data-scenario="rain" title="폭우 기준으로 저장한 건물끼리 비교">폭우</button>
+          <button type="button" aria-pressed="false" data-scenario="cold" title="기본 B 점수 + 사용승인 연도 기준 (한파 대상 건물만)">한파</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary rec-run" id="recRun">추천받기</button>
+    </form>
+
+    <%-- 추천 전 : 무엇 가운데서 고르는지 한 줄 --%>
+    <div class="rec-scope" id="recScope">
+      내 보관함 <b><span id="recArchiveCnt">0</span>동</b>에서 확인 완료 · 방문 거부 · 조사 보류 건물을 빼고 고릅니다.
+    </div>
+
+    <%-- 추천 뒤 : 후보가 줄어든 과정, 뺀 건물, 근거 (field-recommend.js 가 채운다) --%>
+    <div id="recAfter" hidden>
+      <div class="rec-count" id="recSummary"></div>
+      <details class="rec-more" id="recExcluded">
+        <summary><span id="recExcludedCap"></span></summary>
+        <div class="rec-more-body" id="recExcludedBody"></div>
+      </details>
+      <details class="rec-more" id="recNotes">
+        <summary><span><b>추천 근거 자세히</b> · 건물별 사유와 구역</span></summary>
+        <div class="rec-more-body" id="recNotesBody"></div>
+      </details>
+    </div>
+  </div>
+
+  <%-- ===== 오른쪽 : 추천 결과 · 저장 ===== --%>
+  <div class="card rec-out" id="recBox">
+    <div class="card-head">
+      <h3><span id="recTitle">추천 결과</span><span class="badge fe-draft" id="recDraft" hidden>저장 전</span></h3>
+      <small id="recHeadNote">추천 전</small>
+    </div>
+
+    <div class="rec-result" id="recResult" aria-live="polite"></div>
+
+    <div class="rec-save" id="recSaveRow">
+      <div class="rec-sum" id="recSaveInfo"><span class="rec-state">추천받은 뒤 저장할 수 있습니다.</span></div>
+      <button type="button" class="btn btn-primary" id="recSave" disabled aria-haspopup="dialog" aria-controls="recConfirm">리스트 저장</button>
+    </div>
+
+    <%-- [리스트 저장] 을 누르면 버튼 위에 뜨는 확인 창. 여기의 [저장] 을 눌러야 저장된다 --%>
+    <div class="rec-pop" id="recConfirm" role="dialog" aria-labelledby="recConfirmTitle" hidden>
+      <b id="recConfirmTitle"></b>
+      <ul id="recConfirmList"></ul>
+      <div class="rec-pop-error" id="recConfirmError" role="alert" hidden></div>
+      <div class="act">
+        <button type="button" class="btn btn-line btn-sm" id="recConfirmCancel">취소</button>
+        <button type="button" class="btn btn-primary btn-sm" id="recConfirmOk">저장</button>
+      </div>
+    </div>
+  </div>
+</div>

@@ -2,7 +2,7 @@
    2026-11-08 설계 화면에 맞춤 : 레이어 패널을 지도 위에 뜬 카드로, 지도 위 요소 간격 12/24 */
 
 /* --lp-w(왼쪽 패널 폭 260~480) · --rp-w(오른쪽 패널 폭 360~640) 는 손잡이를 끌면 Common.resizer 가 바꾼다 (2026-11-17) */
-:root { --wp-w: 320px; --lp-gap: 12px; --lp-w: 300px; --rp-w: 400px; --lp-right: calc(var(--lp-gap) * 2 + var(--lp-w)); /* 324px : 패널 오른쪽 + 12 */ }
+:root { --wp-w: 320px; --lp-gap: 12px; --lp-w: 340px; --rp-w: 440px; --lp-right: calc(var(--lp-gap) * 2 + var(--lp-w)); /* 364px : 패널 오른쪽 + 12 (2026-11-29 기본 폭 340 · 440) */ }
 
 /* 패널 폭 잡기 영역 (2차 11-17) : 패널 끝 테두리 전체 높이, 폭 8px 투명. 올리면 테두리 선이 메인 컬러 2px.
    여닫기 버튼(.side-toggle)이 이보다 위(z-index)라 버튼 위에서는 잡히지 않는다. 패널이 닫히면 숨김 */
@@ -146,6 +146,16 @@
 .wp-row.locked .wp-name, .wp-row.locked > b { color: var(--text-3); }
 .wp-row > b i { font-style: normal; font-weight: 400; color: var(--text-2); }   /* "100 → 25점" 의 반영 점수 */
 .wp-sum { margin: 8px 0 0; font-size: 11.5px; color: var(--text-2); }
+.b-note { margin: 4px 2px 10px; font-size: 11.5px; line-height: 1.6; color: var(--text-2); }   /* 모델 B 환산 점수 안내 */
+/* 모델 B 조건별 검색 (4차) : 추가 조회 조건 소제목 · 모두 해제 · 날씨 버튼 "준비 중" */
+.bf-sub { margin: 10px 4px 2px; padding-top: 8px; border-top: 1px solid var(--line-soft); font-size: 12px; font-weight: 600; color: var(--text); }
+.bf-sub small { margin-left: 6px; font-weight: 400; font-size: 11px; color: var(--text-3); }
+.bf-reset { display: block; margin: 8px 4px 2px auto; font-size: 11.5px; }
+.sec-head .badge[hidden] { display: none; }
+.scen-btn .scen-soon { margin-left: 2px; padding: 0 5px; border-radius: 8px; font-size: 10px; line-height: 15px; background: var(--line-soft); color: var(--text-3); }
+.scen-btn.on .scen-soon { background: rgba(255, 255, 255, .25); color: #fff; }
+.scen-bar.folded .scen-btn .scen-soon { display: none; }
+.sc-note { display: block; margin-top: 4px; font-size: 11px; font-weight: 400; color: var(--text-3); }
 .wp-sum.warn { color: var(--danger); }
 .wp-note { margin: 10px 0 0; font-size: 11px; line-height: 1.55; color: var(--text-3); }   /* 점수 규칙 안내 (15단계 B-7) */
 
@@ -329,8 +339,8 @@ body.dragging #pano { pointer-events: none; }   /* 손잡이를 끄는 동안 �
 .map-layout.top-n1 .scen-btn.mod .scen-mod { display: none; }
 .map-layout.top-n1 .scen-btn.mod::after { content: ""; position: absolute; right: -2px; top: -2px; width: 6px; height: 6px; border-radius: 50%; background: #fff; border: 1px solid var(--primary); }
 /* 접힘 : 선택한 시나리오 하나 ┃ 가중치 보기 | › . top-n3 = 자리가 모자라 잠깐 접어 보이는 것 (저장된 접힘 상태는 그대로) */
-.scen-bar.folded .scen-btn:not(.on), .map-layout.top-n3 .scen-bar .scen-btn:not(.on) { display: none; }
-.scen-bar.folded .scen-fold .ico, .map-layout.top-n3 .scen-bar .scen-fold .ico { transform: scaleX(-1); }
+.scen-bar.folded .scen-btn:not(.on), .map-layout.top-n3 .scen-bar:not(.force-open) .scen-btn:not(.on) { display: none; }
+.scen-bar.folded .scen-fold .ico, .map-layout.top-n3 .scen-bar:not(.force-open) .scen-fold .ico { transform: scaleX(-1); }
 /* 시나리오를 눌러 바뀐 요인 행 · 가중치 행을 0.6초 강조 (map-layer.js applyPreset) */
 @keyframes scen-flash { from { background: var(--primary-tint); } to { background: transparent; } }
 .f-row.flash, .wp-row.flash { animation: scen-flash .6s ease-out; }
@@ -591,8 +601,33 @@ body.dragging #pano { pointer-events: none; }   /* 손잡이를 끄는 동안 �
 .sc-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sc-label small { color: var(--text-2); font-size: 11px; margin-left: 2px; }
 .sc-row.miss { color: var(--text-2); }
-.sc-bar { height: 5px; background: var(--line-soft); border-radius: 0; overflow: hidden; }
-.sc-bar i { display: block; height: 100%; background: var(--primary); }
+.sc-bar { position: relative; height: 6px; background: var(--line-soft); border-radius: 0; }
+.sc-bar i { display: block; height: 100%; max-width: 100%; background: var(--sc-lo); }
+/* K-1 A안 (2026-11-29) : 막대 색 = 영역 만점 대비 비율 (75% 이상 빨강 · 40% 이상 주황 · 그 아래 회색). 맞은 게 없으면 .miss 가 흐리게 */
+.sc-list, .sc-legend { --sc-hi: #D93A3A; --sc-mid: #EC8B2F; --sc-lo: #8b929c; --sc-avg: var(--text); }
+.sc-bar.lv-hi i { background: var(--sc-hi); }
+.sc-bar.lv-mid i { background: var(--sc-mid); }
+.sc-bar.lv-lo i { background: var(--sc-lo); }
+.sc-avg { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--sc-avg); text-decoration: none; }
+/* 총점 띠 : 0~100 막대 + 세로선(평균 · 기준 80) + 오른쪽 "우선확인 후보" 칩 */
+.sc-band { clear: both; display: flex; align-items: center; gap: 10px; margin: 2px 0 10px; padding-top: 16px; }   /* 제목 줄 오른쪽 점수 글자(float) 아래로 */
+.sc-band-bar { position: relative; flex: 1; height: 10px; background: var(--line-soft); }
+.sc-band-bar > i { display: block; height: 100%; background: #8b929c; }
+.sc-band-bar.hi > i { background: #D93A3A; }
+.sc-band-bar > s { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; text-decoration: none; }
+.sc-band-bar > s.avg { background: var(--text); }
+.sc-band-bar > s.min { background: none; border-left: 2px dashed #D93A3A; width: 0; }
+.sc-band-bar > s em { position: absolute; bottom: calc(100% + 1px); left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10.5px; color: var(--text-2); white-space: nowrap; }
+.sc-band-bar > s.min em { color: #D93A3A; }
+.sc-cand { flex-shrink: 0; padding: 1px 8px; border: 1px solid #D93A3A; border-radius: 10px; color: #D93A3A; font-size: 11px; font-weight: 700; }
+/* 범례 한 줄 : "| 주거 건물 평균" · 색 3단계 (평균선을 숨겼으면 회색 안내 글씨) */
+.sc-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0 2px; font-size: 11px; color: var(--text-2); }
+.sc-legend .lg { display: inline-flex; align-items: center; gap: 4px; }
+.sc-legend .lg i { width: 10px; height: 6px; background: var(--sc-lo); }
+.sc-legend .lv-hi i { background: var(--sc-hi); } .sc-legend .lv-mid i { background: var(--sc-mid); }
+.sc-legend .avg s { width: 2px; height: 12px; background: var(--sc-avg); }
+.sc-avg-off { width: 100%; color: var(--text-3); }
+.sc-band[hidden], .sc-legend[hidden] { display: none; }
 .sc-row.miss .sc-bar i { background: var(--line); }
 .sc-pt { text-align: right; font-size: 12px; font-weight: 700; }
 .sc-row.miss .sc-pt { font-weight: 400; color: var(--text-3); }
@@ -603,6 +638,7 @@ body.dragging #pano { pointer-events: none; }   /* 손잡이를 끄는 동안 �
 .d-info th, .d-info td { height: 36px; padding: 0 14px; border-top: 1px solid var(--line-soft); text-align: left; }
 .d-info tr:first-child th, .d-info tr:first-child td { border-top: 0; }
 .d-info th { width: 96px; background: var(--bg-card); color: var(--text-2); font-weight: 400; border-right: 1px solid var(--line-soft); }
+.d-info td { word-break: keep-all; }   /* 55-5 : "1402호"의 "호"만 떨어지지 않게 띄어쓰기 단위로 줄바꿈 */
 /* 시설까지의 거리 : 가장 가까운 시설과 거리 */
 .welf-box { border: 1px solid var(--line); }
 .welf-row { display: grid; grid-template-columns: 82px 1fr auto; align-items: center; gap: 10px; height: 36px; padding: 0 14px; font-size: 12.5px; }
@@ -639,7 +675,7 @@ body.dragging #pano { pointer-events: none; }   /* 손잡이를 끄는 동안 �
 .modal-foot { display: flex; justify-content: flex-end; padding: 14px 26px; border-top: 1px solid var(--line); }
 .rm-notice { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; margin-bottom: 14px; background: var(--bg-card); border-radius: var(--radius); font-size: 12.5px; }
 /* 2차(11-17 M) 줄 밀림 고치기 : 이 모달만 1080px 로 넓히고, 열 폭 고정(colgroup) + 짧은 칸은 한 줄(넘치면 …), 취약 유형 칸만 칩 단위로 줄바꿈 */
-#resModal .modal { width: min(1080px, calc(100vw - 48px)); }
+#resModal .modal { width: min(1280px, calc(100vw - 48px)); }   /* 2026-11-29 : 소득 구간 · 위기 신호 두 칸 추가로 1080 → 1280 */
 .rm-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13.5px; }
 .rm-tbl th, .rm-tbl td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rm-tbl th { background: var(--bg-card); color: var(--text-2); font-weight: 500; text-align: left; padding: 10px 12px; font-size: 12.5px; }
@@ -655,6 +691,28 @@ body.dragging #pano { pointer-events: none; }   /* 손잡이를 끄는 동안 �
 .rm-tbl .tag { white-space: nowrap; margin-right: 0; }   /* 칩 글자 중간에서 꺾이지 않게. 간격은 .rm-tags 의 gap */
 .tag.benefit { border-style: dashed; color: var(--text-3); background: transparent; }
 .rm-legend { margin: -4px 0 10px; font-size: 11px; }
+/* 2026-11-29 (revision 2-1) : 정렬 버튼 · 위기 신호 칩 · 펼친 줄 (확인해 볼 제도 + 원래 값 5묶음) · "시연용 가상 데이터" */
+.rm-toolbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.rm-toolbar .rm-legend { margin: 0 0 10px; }
+.rm-sort { flex: none; margin-bottom: 10px; }
+.rm-sort { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }   /* 지도 화면은 pages.css(.seg) 를 안 읽어서 같은 모양을 여기에 */
+.rm-sort button { height: 28px; padding: 0 12px; font-size: 12px; color: var(--text-2); background: none; border: 0; cursor: pointer; }
+.rm-sort button + button { border-left: 1px solid var(--line); }
+.rm-sort button.on { background: var(--primary); color: #fff; }
+.rm-tbl tr.rm-row { cursor: pointer; }
+.rm-tbl tr.rm-row:hover td, .rm-tbl tr.rm-row.open td { background: var(--bg-hover); }
+.rm-tbl td.rm-inc { white-space: normal; font-size: 12.5px; line-height: 1.4; }
+.tag.sig { border-color: var(--primary); color: var(--primary); }
+.rm-tbl tr.rm-more td { padding: 0 12px 14px; white-space: normal; background: var(--bg-hover); border-bottom: 1px solid var(--line); }
+.rm-more-box { display: grid; grid-template-columns: 220px 1fr; gap: 16px; padding: 12px 14px; background: var(--bg-panel); border: 1px solid var(--line-soft); border-radius: var(--radius); font-size: 12.5px; line-height: 1.6; }
+.rm-more-box h5 { margin: 0 0 4px; font-size: 12px; color: var(--text-2); font-weight: 500; }
+.rm-prog li { list-style: none; color: var(--primary); font-weight: 600; }
+.rm-prog .none { color: var(--text-3); font-weight: 400; }
+.rm-groups { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.rm-groups ul { margin: 0; padding: 0; list-style: none; color: var(--text); }
+.rm-groups .none { color: var(--text-3); }
+.rm-note { grid-column: 1 / -1; margin: 0; font-size: 11px; color: var(--text-3); }
+.modal-foot .rm-demo { margin-right: 12px; align-self: center; font-size: 11.5px; color: var(--text-3); }
 .rm-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; background: var(--text-3); }
 .rm-dot.ok { background: var(--ok); } .rm-dot.warn { background: var(--warn); } .rm-dot.blue { background: var(--primary); }
 
@@ -686,6 +744,9 @@ body.dragging #pano { pointer-events: none; }   /* 손잡이를 끄는 동안 �
 .b3-btn { width: 30px; height: 30px; padding: 0; border-radius: var(--radius); border: 1px solid var(--line); background: var(--bg-card); color: var(--text-2); cursor: pointer; display: grid; place-items: center; }
 .b3-btn:hover, .b3-btn.on { color: var(--text); border-color: var(--primary); }
 .b3-btn .ico { width: 14px; height: 14px; }
+/* 기본 시점 버튼 · 카메라 정보 (2026-11-27). 카메라 정보는 3D 화면(늘 어두움) 위 왼쪽 위, 흰 글자 */
+.b3-btn.b3-home { width: auto; padding: 0 8px; font-size: 11.5px; white-space: nowrap; }
+.b3-cam { position: absolute; left: 8px; top: 8px; padding: 2px 7px; border-radius: var(--radius); background: rgba(0,0,0,.45); color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .b3-stage { position: relative; flex: 1; min-height: 0; background: var(--bg-card); }
 .b3-stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
 .b3-status { position: absolute; left: 10px; top: 10px; z-index: 3; max-width: calc(100% - 20px); padding: 6px 10px; font-size: 12px; color: var(--text-2); background: var(--bg-panel); border: 1px solid var(--line); pointer-events: none; }
@@ -719,3 +780,75 @@ body.dragging #pano { pointer-events: none; }   /* 손잡이를 끄는 동안 �
 @keyframes rs-pulse { from { opacity: .45; } to { opacity: 1; } }
 .rs-empty b { display: block; margin-bottom: 4px; font-weight: 500; color: var(--text-2); }
 .rs-empty .btn { margin-top: 12px; height: 32px; padding: 0 14px; font-size: 12.5px; font-weight: 500; }
+
+/* 모델 B 분석 비대상 (주소 검색으로만 나옴) */
+.rs-row.rs-nontarget .rs-title { color: var(--text-2); }
+
+/* 모델 B 조회 범위 (5차) : [우선확인 후보만] [전체 분석 대상] 두 칸. 왼쪽 패널 · 지도 아래 같은 값, 고른 칸 = 메인 컬러 */
+.scope-seg { display: flex; align-items: center; gap: 0; margin: 2px 4px 8px; }
+.scope-seg .scope-lbl { margin-right: 8px; font-size: 12px; font-weight: 600; color: var(--text); white-space: nowrap; }
+.scope-seg button { flex: 1 1 0; height: 30px; padding: 0 8px; font-size: 12px; white-space: nowrap; cursor: pointer;
+  background: var(--bg-panel); color: var(--text-2); border: 1px solid var(--line); }
+.scope-seg button + button { border-left: 0; }
+.scope-seg button:first-of-type { border-radius: var(--radius) 0 0 var(--radius); }
+.scope-seg button:last-of-type { border-radius: 0 var(--radius) var(--radius) 0; }
+.scope-seg button.on { background: var(--primary); border-color: var(--primary); color: #fff; font-weight: 600; }
+.map-scope { flex: 0 0 auto; margin: 0; }
+.map-scope button { height: 32px; flex: 0 0 auto; }
+.rs-split { margin: 6px 24px 0; font-size: 12px; color: var(--text-2); line-height: 1.6; }
+.rs-split b { color: var(--text); }
+.rs-split .scope-tag { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 8px; font-style: normal; font-size: 11px; line-height: 18px; }
+.rs-split .scope-tag.cand { background: var(--primary); color: #fff; }
+.rs-split .scope-tag.all { border: 1px solid var(--line); color: var(--text); }
+.rp-view.empty .rs-split { display: none !important; }
+
+/* ===== 모델 B 기상 시나리오 (2026-11-24) : 폭우 = 고정 기준 표시, 한파 = 현장확인 표시 · 보기 전환 ===== */
+.rs-split .scope-tag.rain { background: #4a8fe0; color: #fff; }
+.rs-split .scope-tag.cold { background: #7fb3d5; color: #10161f; }
+.rs-split .cold-line { display: block; margin-top: 4px; }
+.rs-split .cold-seg { display: flex; margin: 6px 0 2px; }
+.rs-split .cold-seg button { flex: 1 1 0; height: 28px; padding: 0 8px; font-size: 12px; white-space: nowrap; cursor: pointer;
+  background: var(--bg-card); border: 1px solid var(--line); color: var(--text-2); }
+.rs-split .cold-seg button + button { border-left: 0; }
+.rs-split .cold-seg button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.rs-split .cold-seg button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.rs-split .cold-seg button.on { background: #4a8fe0; border-color: #4a8fe0; color: #fff; font-weight: 600; }
+.rs-split .cold-note { display: block; font-size: 11px; color: var(--text-3); }
+/* 라이트 : 한파 표시의 파란색(#4a8fe0)을 라이트 전용 남색(--primary #1f4f9a)으로 (2026-11-27) */
+:root[data-theme="light"] .rs-split .cold-seg button.on { background: var(--primary); border-color: var(--primary); }
+:root[data-theme="light"] .rs-split .scope-tag.cold { background: var(--primary); color: #fff; }
+:root[data-theme="light"] .rs-cold { border-color: var(--primary); color: var(--primary); }
+:root[data-theme="light"] .d-scen-note b.cold-y { color: var(--primary); }
+.rs-cold { margin-left: 8px; padding: 0 6px; border-radius: var(--radius); border: 1px solid #4a8fe0; color: #4a8fe0; font-size: 10.5px; white-space: nowrap; }
+.rs-cold.unk { border-color: var(--line); color: var(--text-3); }
+.d-scen-note { margin: 8px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-left: 3px solid #4a8fe0; border-radius: var(--radius); font-size: 12px; color: var(--text-2); line-height: 1.6; }
+.d-scen-note b { color: var(--text); }
+.d-scen-note b.cold-y { color: #4a8fe0; }
+.d-scen-note small { display: block; margin-top: 2px; font-size: 11px; color: var(--text-3); }
+.wp-row.fixed input[type=range] { opacity: .55; cursor: not-allowed; }
+
+/* ---------- 문구 줄이기 (2026-11-25) ---------- */
+/* ⓘ 안내 아이콘 (MAP_CONFIG.tip) : 단색 선 아이콘, 올리거나 누르면 #infoTipPop */
+.info-tip { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin-left: 4px; vertical-align: -4px; border-radius: 50%; color: var(--text-3); cursor: pointer; }
+.info-tip:hover, .info-tip:focus-visible { color: var(--primary); outline: none; }
+.info-tip .ico { width: 14px; height: 14px; }
+.info-tip .tip-body { display: none; }
+.info-pop { position: fixed; z-index: var(--z-toast); max-width: 320px; padding: 8px 10px; background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .35); font-size: 12px; font-weight: 400; line-height: 1.6; color: var(--text-2); white-space: normal; word-break: keep-all; overflow-wrap: anywhere; text-align: left; }
+.info-pop[hidden] { display: none; }
+.info-pop b { color: var(--text); }
+/* 오른쪽 여닫기 버튼 옆 건수 표시 (모델 B). 패널이 열리면 숨김 (목록 머리에 같은 숫자) */
+.rp-count { position: absolute; right: 19px; top: 50%; transform: translateY(-50%); height: 28px; padding: 0 10px; border: 1px solid var(--line); border-right: 0;
+  border-radius: 14px 0 0 14px; background: var(--bg-panel); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap; cursor: pointer; z-index: var(--z-panel-ui); }
+.rp-count:hover { background: var(--bg-hover); }
+.rp-count[hidden], .map-layout:has(.right-panel.open) .rp-count { display: none; }
+/* 목록 머리 첫 줄 = 시나리오 · 건수 */
+.rs-scope .rs-head { color: var(--text); font-size: 13px; font-weight: 600; }
+.rs-split .cond-line { display: block; margin-top: 2px; }
+.rs-split .cold-seg:first-child { margin-top: 0; }
+.map-legend .info-tip { margin-left: 2px; }
+
+/* 2026-11-25 (2단계) : 방문 이력은 있지만 확인 완료가 아닌 건물 (부재 · 거부 · 보류). 확인 완료(파란색)와 구분되게 회색 */
+.kdot.vis { box-shadow: 0 0 0 2px #8d8a82, 0 0 3px rgba(0, 0, 0, .7); }
+.kpin-check.visited, .mk-check-dot.visited, .lg-check.visited { background: #8d8a82; }
+.d-checked.not-done { background: #8d8a82; }

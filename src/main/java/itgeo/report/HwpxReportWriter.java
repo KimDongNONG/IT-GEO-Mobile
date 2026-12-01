@@ -83,7 +83,7 @@ public class HwpxReportWriter {
 			b.labeled(3, "관찰 메모 : ", r[4]);
 		}
 		b.para(0, 0, "");
-		b.para(0, 3, "이 보고서의 본문(1 ~ 5)은 현장조사이력을 바탕으로 AI 가 정리한 초안입니다. 담당자가 사실관계를 확인한 뒤 사용해 주세요.");
+		b.para(0, 3, "이 보고서의 본문(1 ~ " + rp.getSections().size() + ")은 현장조사이력을 바탕으로 AI 가 정리한 초안입니다. 담당자가 사실관계를 확인한 뒤 사용해 주세요.");
 		return XML + "<hs:sec" + NS + ">" + b.sb + "</hs:sec>";
 	}
 

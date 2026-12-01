@@ -11,9 +11,9 @@ public class ScheduleTO {
 	private String schedDate;     // yyyy-MM-dd
 	private Integer visitOrder;   // 리스트 안 방문 순서 (없으면 null)
 	private String title;         // 가리봉동 12-34 행복빌라
-	private String schedType;     // VISIT | REVISIT (그날 전에 확인 기록이 있던 건물)
+	private String schedType;     // VISIT | REVISIT (그날 전에 조사 기록이 있던 건물)
 	private String memo;          // 리스트 이름
-	private String checkResult;   // 일정 날짜 이후 남긴 가장 최근 확인 결과 MET | ABSENT | REFUSED | OTHER (없으면 null)
+	private String checkOutcome;  // 일정 날짜부터 지금까지의 방문으로 본 건물 상태 DONE | REVISIT_DONE | ABSENT | REFUSED | HOLD (기록 없으면 null)
 
 	public long getScheduleId() { return scheduleId; }
 	public void setScheduleId(long scheduleId) { this.scheduleId = scheduleId; }
@@ -31,6 +31,10 @@ public class ScheduleTO {
 	public void setSchedType(String schedType) { this.schedType = schedType; }
 	public String getMemo() { return memo; }
 	public void setMemo(String memo) { this.memo = memo; }
-	public String getCheckResult() { return checkResult; }
-	public void setCheckResult(String checkResult) { this.checkResult = checkResult; }
+	public String getCheckOutcome() { return checkOutcome; }
+	public void setCheckOutcome(String checkOutcome) { this.checkOutcome = checkOutcome; }
+	/** 화면 배지 글자 ("확인 완료" · "부재 · 재방문 필요" …). 기록이 없으면 "" */
+	public String getCheckLabel() { return itgeo.common.VisitOutcome.labelOf(checkOutcome); }
+	/** 완료로 세는 상태인지 */
+	public boolean isCheckDone() { return itgeo.common.VisitOutcome.isDone(checkOutcome); }
 }

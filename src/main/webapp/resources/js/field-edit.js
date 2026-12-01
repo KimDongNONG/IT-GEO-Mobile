@@ -7,6 +7,8 @@
  *  - 경로 (TMAP) : 점선을 먼저 그리고, 0.8초 동안 더 바뀌지 않으면 api/field/walk.do 로 고른 이동수단(도보 · 대중교통 · 자동차) 경로를 받아 바꾼다
  *                      (담기 · 빼기 · 순서 바꾸기 때마다 바로 부르지 않게. 실패하면 점선 그대로)
  *    경로가 오면 오른쪽 목록의 구간별 분 · 소요시간 상자(고른 수단) · 머리글 거리도 TMAP 값으로 (render 가 직선 추정을 먼저 쓰고 덮어쓴다)
+ *  - 새 리스트 화면에서는 추천받기 탭(field-recommend.js)이 같은 지도를 쓴다.
+ *    추천받기 탭이 보이는 동안에는 여기서 지도에 그리지 않는다 (window.FieldEdit.setMapActive). 담기 · 빼기 · 저장 동작은 그대로다
  */
 $(function () {
   var D = window.FE_DATA, esc = Common.esc, FM = window.FieldMap;
@@ -35,6 +37,8 @@ $(function () {
   $('#zoomIn').on('click', function () { if (map) map.setZoom(map.getZoom() + 1, true); });
   $('#zoomOut').on('click', function () { if (map) map.setZoom(map.getZoom() - 1, true); });
   var live = function () { return !!(map && window.naver && naver.maps); };
+  /* 직접 고르기 탭이 보일 때만 지도에 그린다 (처음 탭이 추천받기면 false 로 시작) */
+  var mapActive = $('#fePage').attr('data-tab') !== 'rec';
   var prevFail = window.navermap_authFailure;
   window.navermap_authFailure = function () { map = null; if (prevFail) prevFail(); };
 
@@ -64,10 +68,20 @@ $(function () {
     drawMap();
   }
 
-  function drawMap() {
-    if (!live()) return;
+  /* 이 화면이 지도에 올린 것(핀 · 선 · 담기 말풍선 · 경로 안내)을 모두 치운다 */
+  function clearMap() {
     marks.forEach(function (m) { m.setMap(null); }); marks = [];
     if (line) { line.setMap(null); line = null; }
+    if (pop) { pop.remove(); pop = null; }
+    clearTimeout(walkTimer);
+    walkSeq++;                               // 늦게 오는 경로 응답은 버린다
+    $walkInfo.hide();
+  }
+
+  function drawMap() {
+    if (!live()) return;
+    clearMap();
+    if (!mapActive) return;
     var s = start(), onlyMine = $('#onlyMine').is(':checked');
     marks.push(new naver.maps.Marker({ position: new naver.maps.LatLng(s.lat, s.lng), map: map, zIndex: 90, title: '출발 · ' + s.name,
       icon: { content: '<div class="mk-inv start-pin">출발</div>', anchor: new naver.maps.Point(16, 16) } }));
@@ -140,7 +154,7 @@ $(function () {
     /* 한 리스트 = 한 구. 서버(FieldService.oneGu)도 같은 검사를 한다 */
     var gu = D.gu || (items[0] && items[0].sggCd);
     if (gu && p.sggCd && p.sggCd !== gu) {
-      Common.toast('현장확인 리스트에는 한 구 안의 건물만 담을 수 있어요. 이 리스트는 ' + (FM.GU_OFFICE[gu] ? FM.GU_OFFICE[gu].name.replace('청', '') : gu) + ' 리스트입니다.');
+      Common.toast('방문 리스트에는 한 구 안의 건물만 담을 수 있어요. 이 리스트는 ' + (FM.GU_OFFICE[gu] ? FM.GU_OFFICE[gu].name.replace('청', '') : gu) + ' 리스트입니다.');
       $('.pick-chk[value="' + factorId + '"]').prop('checked', false);
       return;
     }
@@ -204,12 +218,37 @@ $(function () {
   var saving = false;
   function snapshot() { return [$.trim($('#title').val()), mode, items.map(function (it) { return it.factorId; }).join(',')].join('|'); }
   var saved = snapshot();
+  var savedIds = items.map(function (it) { return it.factorId; });
   $('#btnBackList').on('click', function (e) {
-    if (snapshot() !== saved && !confirm('저장하지 않은 변경 내용이 있습니다. 저장하지 않고 목록으로 돌아갈까요?')) e.preventDefault();
+    if (snapshot() === saved) return;
+    e.preventDefault();
+    var href = this.href, now = items.map(function (it) { return it.factorId; });
+    var addN = now.filter(function (id) { return savedIds.indexOf(id) < 0; }).length;
+    var rmN = savedIds.filter(function (id) { return now.indexOf(id) < 0; }).length;
+    var sub = [addN ? '건물 ' + addN + '개 추가' : '', rmN ? (addN ? '' : '건물 ') + rmN + '개 뺌' : ''].filter(Boolean).join(' · ');
+    Common.dialog({
+      title: '저장하지 않은 변경 내용이 있어요',
+      html: Common.dlgTarget($.trim($('#title').val()) || '새 리스트', (sub || '이름 · 순서 · 이동수단 변경') + ' (저장 전)',
+        '지금 목록으로 가면 이 변경 내용은 사라집니다.'),
+      cancelText: '계속 편집', okText: '저장 안 하고 나가기'
+    }).done(function (ok) { if (ok) { leaving = true; location.href = href; } });
   });
   $(window).on('beforeunload', function () { if (!saving && snapshot() !== saved && !leaving) return '저장하지 않은 변경 내용이 있습니다.'; });
   var leaving = false;
   $('#btnBackList').on('click', function (e) { if (!e.isDefaultPrevented()) leaving = true; });
+
+  /* 추천받기 탭(field-recommend.js)과 지도 한 장을 나눠 쓰기 위한 창구 */
+  window.FieldEdit = {
+    getMap: function () { return live() ? map : null; },
+    /* 직접 고르기 탭이 보이면 true : 고른 건물을 다시 그린다. false : 그려 둔 것을 치우고 손을 뗀다 */
+    setMapActive: function (on) {
+      mapActive = !!on;
+      if (!live()) return;
+      if (mapActive) drawMap(); else clearMap();
+    },
+    /* 추천 저장 뒤 목록으로 넘어갈 때 : 직접 고르기 쪽에 저장 안 한 선택이 있어도 다시 묻지 않는다 */
+    allowLeave: function () { leaving = true; }
+  };
 
   render();
 });

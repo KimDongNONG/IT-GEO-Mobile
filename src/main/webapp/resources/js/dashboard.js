@@ -88,7 +88,9 @@ $(function () {
   /* ================= ③ ④ 하루 일정 ================= */
   var dayList = D.schedules || [];
 
-  var RESULT = { MET: ['확인 완료', 'done'], OTHER: ['확인 완료', 'done'], ABSENT: ['부재', 'absent'], REFUSED: ['거부', 'absent'] };
+  /* 확인 결과 배지 : 완료인지 아닌지와 글자는 서버가 정해서 준다 (checkOutcome · checkLabel · checkDone, 공통 규칙 = mapper-status.xml).
+     여기서는 방문 결과 값을 다시 해석하지 않는다. 배지가 좁아서 "부재 · 재방문 필요"만 "부재"로 줄여 쓴다 */
+  var SHORT_LABEL = { ABSENT: '부재', REFUSED: '거부', HOLD: '보류' };
   var ICO_VISIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11 12 4l8 7v9H4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
   var ICO_RE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -110,15 +112,19 @@ $(function () {
     var nextDone = false, cntDone = 0, cntAbsent = 0, remain = 0, html = '', group = null;
 
     dayList.forEach(function (s) {
-      var res = s.checkResult && RESULT[s.checkResult];
-      var badge, cls, past = !!res || isPast;
-      if (res) { badge = res[0]; cls = res[1]; if (cls === 'done') cntDone++; else cntAbsent++; }
+      var res = !!s.checkOutcome;
+      var badge, cls, past = res || isPast;
+      if (res) {
+        badge = SHORT_LABEL[s.checkOutcome] || s.checkLabel;
+        cls = s.checkDone ? 'done' : 'absent';
+        if (s.checkDone) cntDone++; else cntAbsent++;
+      }
       else if (isToday && !nextDone) { badge = '다음'; cls = 'next'; nextDone = true; }
       else if (isPast) { badge = '미확인'; cls = 'unchecked'; }
       else if (s.schedType === 'REVISIT') { badge = '재방문'; cls = 'revisit'; }
       else { badge = '예정'; cls = 'plan'; }
       if (!res && !isPast) remain++;
-      if (s.memo !== group) { group = s.memo; html += '<div class="sch-group">' + esc(group || '현장확인 리스트') + '</div>'; }
+      if (s.memo !== group) { group = s.memo; html += '<div class="sch-group">' + esc(group || '방문 리스트') + '</div>'; }
       html += '<div class="sch-item ' + cls + (past ? ' past' : ' upcoming') + (s.schedType === 'REVISIT' ? ' re' : '') + '">'
         + '<div class="sch-time">' + (s.schedType === 'REVISIT' ? ICO_RE : ICO_VISIT) + '<b>' + (s.visitOrder != null ? s.visitOrder + '번' : '-') + '</b></div>'
         + '<div class="sch-title">' + esc(s.title) + '</div>'
@@ -130,7 +136,7 @@ $(function () {
     $('#daySub').text(label + (isToday ? ' · ' + remain + '곳 남음' : ' · ' + dayList.length + '곳'));
     var cnt = [];
     if (cntDone) cnt.push('확인 완료 ' + cntDone);
-    if (cntAbsent) cnt.push('부재 ' + cntAbsent);
+    if (cntAbsent) cnt.push('미완료(부재 · 거부 · 보류) ' + cntAbsent);
     $('#dayCount').text(cnt.join(' · '));
     $('#backToday').prop('hidden', isToday);
 
@@ -171,7 +177,7 @@ $(function () {
         + '<b class="check" style="width:' + (r.checked * 100 / max) + '%"></b></div>'
         + '<span class="cnt"><b>' + r.remain + '</b><small>/ ' + r.total + '</small></span></div>';
     }).join('');
-    $('#dongList').html(html || '<div class="empty">현장 확인 리스트에 고위험 가구가 있는 건물이 없습니다.</div>');
+    $('#dongList').html(html || '<div class="empty">방문 리스트에 고위험 가구가 있는 건물이 없습니다.</div>');
   }
   $('#dongSort').on('change', drawDong);
   safe('동별 남은 고위험 가구', drawDong);
@@ -210,6 +216,8 @@ $(function () {
         }]
       },
       options: {
+        /* 카드 높이에 맞춤 : 비율 고정 없이 .trend-box 크기를 따르고, 창 크기가 바뀌면 Chart.js 가 상자 크기로 다시 그린다 */
+        responsive: true,
         maintainAspectRatio: false,
         layout: { padding: { top: 22 } },
         plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return '확인 완료 ' + c.parsed.y + '곳'; } } } },
@@ -340,7 +348,7 @@ $(function () {
       + '<span>기간 ' + dot(f.periodFrom) + ' ~ ' + dot(f.periodTo).replace(/^\d+\./, '') + ' · 작성일 ' + dot(f.writtenAt) + '</span></div>'
 
       + '<h2>1. 고위험 가구 확인 현황 (누적)</h2><div class="rd-kpi">'
-      + '<div><small>전체</small><b>' + f.highTotal + '가구</b><span>현장 확인 리스트 기준</span></div>'
+      + '<div><small>전체</small><b>' + f.highTotal + '가구</b><span>방문 리스트 기준</span></div>'
       + '<div><small>확인</small><b class="c">' + f.highChecked + '가구</b><span>확인율 ' + f.highPct + '%</span></div>'
       + '<div><small>남은 곳</small><b>' + f.highRemain + '가구</b><span' + (dp > 0 ? ' class="up"' : '') + '>확인율 전월 대비 ' + delta(dp, '%p') + '</span></div>'
       + '</div>'
@@ -350,7 +358,7 @@ $(function () {
           ? '<table class="rd-tbl"><thead><tr><th>순위</th><th>동</th><th>남은 곳</th><th>확인 / 전체</th></tr></thead><tbody>'
             + f.topDong.map(function (d, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc(d.emdNm) + '</td><td><b>' + d.remain + '</b></td><td>' + d.checked + ' / ' + d.total + '</td></tr>'; }).join('')
             + '</tbody></table>'
-          : '<p class="rd-empty">현장 확인 리스트에 고위험 가구가 있는 건물이 없습니다.</p>')
+          : '<p class="rd-empty">방문 리스트에 고위험 가구가 있는 건물이 없습니다.</p>')
 
       + '<h2>3. 월별 현장 확인 완료 (건물 수)</h2><table class="rd-tbl"><thead><tr>'
       + M.map(function (m) { return '<th>' + Number(m.ym.slice(5)) + '월</th>'; }).join('') + '</tr></thead><tbody><tr>'

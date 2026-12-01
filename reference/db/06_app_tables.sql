@@ -5,7 +5,7 @@
 --          06에서 겹치지 않는 것만 가져온다. 겹치던 survey_bld_check / survey_hh_check / attachment 는 뺀다.
 --     [A] visit_history        : residency_id FK 추가                         (06 [A])
 --     [B] survey_record        : 작성 상태·완료 잠금·AI 요약·오프라인 컬럼   (06 [B])
---     [C] survey_record_detail : 항목별 점수·거주자 상태·필요한 지원·녹취록   (11-18 [A] + 11-23 녹취록)
+--     [C] survey_record_detail : 항목별 점수·거주자 상태·필요한 지원·녹취록   (11-18 [A] + 11-23 녹취록 + 11-29 녹취록 상태)
 --     [D] field_report         : 현장 신고                                    (06 [E])
 --     [E] survey_photo         : 현장 사진. 신고 사진도 받도록 report_id 추가 (11-18 [B] + 06 [F])
 --     [F] survey_schedule      : 달력                                         (06 [G])
@@ -66,6 +66,30 @@ CREATE TABLE IF NOT EXISTS survey_record_detail (
 SET @s = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'survey_record_detail' AND column_name = 'transcript') = 0,
   'ALTER TABLE survey_record_detail ADD COLUMN transcript MEDIUMTEXT NULL COMMENT ''녹취록 (앱 녹음 → 글자)'' AFTER source', 'SELECT 1');
 PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+
+-- 녹음 → 녹취록 상태 칸 (2026-11-29) : 없으면 10칸 한 번에 추가. 녹취록 글자는 위 transcript 그대로
+--   transcript_status     NULL 녹음 없음 / QUEUED 변환 대기 / PROCESSING 변환 중 / DONE 완료 / FAILED 실패(앱이 원본 7일 보관 → 재전송)
+--   transcript_upload_id  녹음 1개마다 앱이 만든 id (같은 파일 재전송 · 동시 요청 · 새 녹음 구분)
+--   transcript_attempt_id 서버가 받을 때마다 새로 매기는 시도 id (옛 작업이 새 작업을 덮지 않게)
+--   transcript_error      실패 이유 : STT_FAILED · STT_EMPTY · STT_REJECTED · SAVE_FAILED · SERVER_RESTART · STALE · QUEUE_FULL
+--   transcript_lang · transcript_model · transcript_truncated(1 = 앞부분만 저장) · 받은 / 변환 시작 / 완료 시각
+SET @s = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'survey_record_detail' AND column_name = 'transcript_status') = 0,
+  'ALTER TABLE survey_record_detail
+     ADD COLUMN transcript_status     VARCHAR(12) NULL COMMENT ''NULL 녹음 없음 / QUEUED / PROCESSING / DONE / FAILED'' AFTER transcript,
+     ADD COLUMN transcript_upload_id  VARCHAR(64) NULL COMMENT ''녹음 1개 id (앱이 만든 UUID)'' AFTER transcript_status,
+     ADD COLUMN transcript_attempt_id VARCHAR(32) NULL COMMENT ''서버 시도 id'' AFTER transcript_upload_id,
+     ADD COLUMN transcript_error      VARCHAR(20) NULL COMMENT ''FAILED 이유 코드'' AFTER transcript_attempt_id,
+     ADD COLUMN transcript_lang       VARCHAR(20) NULL COMMENT ''판정 언어 (whisper-1)'' AFTER transcript_error,
+     ADD COLUMN transcript_model      VARCHAR(40) NULL COMMENT ''변환 모델'' AFTER transcript_lang,
+     ADD COLUMN transcript_truncated  TINYINT(1)  NULL COMMENT ''1 = 앞부분만 저장'' AFTER transcript_model,
+     ADD COLUMN transcript_queued_at  DATETIME    NULL COMMENT ''받은 시각'' AFTER transcript_truncated,
+     ADD COLUMN transcript_started_at DATETIME    NULL COMMENT ''변환 시작'' AFTER transcript_queued_at,
+     ADD COLUMN transcribed_at        DATETIME    NULL COMMENT ''변환 완료'' AFTER transcript_started_at,
+     ADD UNIQUE KEY uk_transcript_upload (transcript_upload_id)',
+  'SELECT 1');
+PREPARE st FROM @s; EXECUTE st; DEALLOCATE PREPARE st;
+-- 예전 방식(record.do transcript)으로 들어온 녹취록은 완료로 표시 (없으면 0행)
+UPDATE survey_record_detail SET transcript_status = 'DONE' WHERE transcript IS NOT NULL AND transcript_status IS NULL;
 
 -- [D] 현장 신고  ※ 06 [E] 그대로
 CREATE TABLE IF NOT EXISTS field_report (
@@ -142,6 +166,12 @@ SELECT table_name, table_comment FROM information_schema.tables
    AND table_name IN ('survey_record_detail','field_report','survey_photo','survey_schedule');
 
 /* ---------- 되돌리기 ----------
+-- 녹취록 상태 칸만 되돌릴 때 (2026-11-29)
+ALTER TABLE survey_record_detail DROP INDEX uk_transcript_upload,
+  DROP COLUMN transcribed_at, DROP COLUMN transcript_started_at, DROP COLUMN transcript_queued_at,
+  DROP COLUMN transcript_truncated, DROP COLUMN transcript_model, DROP COLUMN transcript_lang,
+  DROP COLUMN transcript_error, DROP COLUMN transcript_attempt_id, DROP COLUMN transcript_upload_id, DROP COLUMN transcript_status;
+-- 06 전체를 되돌릴 때
 DROP TABLE survey_schedule; DROP TABLE survey_photo; DROP TABLE field_report; DROP TABLE survey_record_detail;
 ALTER TABLE survey_record DROP INDEX uq_record_client, DROP INDEX uq_record_visit,
   DROP COLUMN client_uuid, DROP COLUMN is_temp, DROP COLUMN ai_summary, DROP COLUMN completed_at, DROP COLUMN status;

@@ -128,7 +128,7 @@ public class FieldController {
 			return "redirect:archive.do";
 		}
 		if (id == 0) return "redirect:archive.do";
-		ra.addFlashAttribute("msg", factorIds.size() + "건을 현장확인 리스트에 담았습니다.");
+		ra.addFlashAttribute("msg", factorIds.size() + "건을 방문 리스트에 담았습니다.");
 		return "redirect:fieldedit.do?listId=" + id;
 	}
 
@@ -138,7 +138,7 @@ public class FieldController {
 		return "redirect:fieldlist.do?open=" + listId;
 	}
 
-	// POST fieldcheck.do : planId, listId, result, content → 확인 완료 (원래 앱 기능, 웹 버튼으로 대체)
+	// POST fieldcheck.do : planId, listId, result(기본 MET = 면담), content → 방문 결과 저장 (원래 앱 기능, 웹 버튼으로 대체)
 	@PostMapping("fieldcheck.do")
 	public String check(@RequestParam("planId") long planId, @RequestParam("listId") long listId,
 			@RequestParam(value = "result", defaultValue = "MET") String result,
@@ -150,7 +150,8 @@ public class FieldController {
 		c.setUserId(userId(session));
 		c.setResult(result);
 		if (content != null && !content.isBlank()) c.setContent(content.trim());
-		ra.addFlashAttribute("msg", fieldService.checkItem(c) ? "확인 완료로 처리했습니다." : "처리하지 못했습니다.");
+		// 완료인지 아닌지는 저장한 방문 결과로 화면이 다시 계산한다 (mapper-status.xml). 여기서는 저장했다는 것만 알린다
+		ra.addFlashAttribute("msg", fieldService.checkItem(c) ? "방문 결과를 저장했습니다." : "처리하지 못했습니다.");
 		return "redirect:fieldlist.do?open=" + listId;
 	}
 

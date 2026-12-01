@@ -1,7 +1,11 @@
 package itgeo.to;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+
+import com.fasterxml.jackson.annotation.JsonIgnore;
 
 import lombok.Data;
 
@@ -36,4 +40,46 @@ public class ResidentTO {
 	private String detectResult;  // 가구원 처리결과 (조치완료 · 단순상담 · 미처리 …)                       → 지원연계 없을 때 그대로
 	private List<String> tags = new ArrayList<>();      // 취약 유형 태그 (가점 요인)
 	private List<String> benefits = new ArrayList<>();  // 수급 확인용 태그 (기초생활 · 차상위 · 기초연금) : 취약 유형 칸에 점선으로
+
+	// ---------- 2026-11-29 (revision 2-1) 모달 : 소득 구간 · 위기 신호 · 확인해 볼 제도 · 원래 값 5묶음 (ResidentService.fillCrisis 가 채움) ----------
+	// 건물 점수 · 후보 · 순위에는 쓰지 않는다. 더미(시연용 가상 데이터)라 화면에 그렇게 표시한다
+	private Double medIncRatio;                          // 기준중위소득 대비 (1.0 = 100%). 모달 [위기 신호 순] 정렬에 쓴다
+	private String incomeBand;                           // "기준중위소득 32% 이하 (기초수급 아님)" 같은 구간 글자
+	private List<String> signals = new ArrayList<>();    // 위기 신호 6개 중 해당 (건보료 체납 · 전기요금 체납 · 국세 체납 · 지방세 체납 30만원 이상 · 최근 실직 · 최근 폐업)
+	private List<String> programs = new ArrayList<>();   // 확인해 볼 제도 (규칙 8개, 판정이 아니라 "물어볼 것" 안내)
+	private Map<String, List<String>> detail = new LinkedHashMap<>();   // 원래 값 5묶음 : 소득 / 받는 지원 / 체납 / 일자리 변화 / 감면·자격
+
+	// 위 값을 만드는 원래 값 (응답에는 안 내보냄. 화면에는 detail 로 정리해서)
+	@JsonIgnore private Long recogIncMonAmt;   // 소득인정액 월 (원)
+	@JsonIgnore private String elecArrearsYn;
+	@JsonIgnore private String gasDcType;
+	@JsonIgnore private String eitcYn;
+	@JsonIgnore private Long eitcAmt;
+	@JsonIgnore private String ctcYn;
+	@JsonIgnore private Long ctcAmt;
+	@JsonIgnore private int natlTaxCnt;
+	@JsonIgnore private long natlTaxAmt;
+	@JsonIgnore private long localTaxMax;
+	@JsonIgnore private long localTaxAmt;
+	@JsonIgnore private String eiLossDay;
+	@JsonIgnore private int lossNoUiCnt;
+	@JsonIgnore private int uiCnt;
+	@JsonIgnore private long uiAmt;
+	@JsonIgnore private int bizCloseCnt;
+	@JsonIgnore private String bizCloseDay;
+	@JsonIgnore private String bizCloseInd;
+	@JsonIgnore private long wageSum;
+	@JsonIgnore private long giSum;
+	@JsonIgnore private int earnerCnt;
+	@JsonIgnore private int old65NoPensionCnt;
+	@JsonIgnore private int severe18NoPensionCnt;
+	@JsonIgnore private int dsblCnt;
+	@JsonIgnore private String dsblPension;
+	@JsonIgnore private long dsblPensionAmt;
+	@JsonIgnore private String npsType;
+	@JsonIgnore private long npsAmt;
+	@JsonIgnore private String vetType;
+	@JsonIgnore private long vetAmt;
+	@JsonIgnore private int copayCnt;
+	@JsonIgnore private String nhisQual;
 }

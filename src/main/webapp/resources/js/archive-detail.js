@@ -1,6 +1,7 @@
 /*
  * 05 건물 확인 이력 (archivedetail.jsp)
- *  - 타임라인 [전체][요인 맞음][요인 아님] 필터 (data-yes / data-no)
+ *  - 타임라인 [전체][면담][부재 · 거부] 필터 (data-result = 방문 결과)
+ *  - 기록 카드 ⋯ 메뉴 (확인서 PDF · 부서로 넘기기) = 아래 .dd-toggle 드롭다운과 같은 방식
  *  - [현장 확인 결과 입력] 폼 펼치기 · 새로 발견 요인 줄 추가 · 점수 보정 슬라이더
  *  - [부서로 넘기기] 폼 (상단 버튼 · 기록 카드 버튼 → 그 기록에 연결) · 인수인계 메모 폼
  *  - [재확인 요청 ▾] = 현장확인 리스트에 담기 (fieldadditems.do)
@@ -9,12 +10,13 @@
 $(function () {
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
-  /* 타임라인 필터 */
+  /* 타임라인 필터 (1안) : [전체] [면담 = MET] [부재 · 거부 = ABSENT · REFUSED]. 기타(OTHER)는 전체에서만. 요인은 위 칩에서 본다 */
   $('#tlFilter button').on('click', function () {
     $('#tlFilter button').removeClass('on'); $(this).addClass('on');
     var f = $(this).data('f'), shown = 0;
     $('#timeline .tl-item').each(function () {
-      var ok = f === 'all' || (f === 'yes' && $(this).data('yes') === true) || (f === 'no' && $(this).data('no') === true);
+      var r = String($(this).data('result'));
+      var ok = f === 'all' || (f === 'met' && r === 'MET') || (f === 'fail' && (r === 'ABSENT' || r === 'REFUSED'));
       $(this).toggle(ok); if (ok) shown++;
     });
     $('#tlNone').toggle(shown === 0 && $('#timeline .tl-item').length > 0);
@@ -59,7 +61,7 @@ $(function () {
 
   /* 부서로 넘기기 */
   $('#btnTransfer').on('click', function () { $('#transferRecord').val(''); open('#transferForm'); });
-  $(document).on('click', '.to-transfer', function () { $('#transferRecord').val(String($(this).data('record'))); open('#transferForm'); });
+  $(document).on('click', '.to-transfer', function () { $('.dd').removeClass('open'); $('#transferRecord').val(String($(this).data('record'))); open('#transferForm'); });
 
   /* 인수인계 메모 : +추가 = 공용 메모, 담당자 변경 = 받는 담당자 고르기 */
   $('#btnMemo').on('click', function () { open('#memoForm'); $('#memoText').trigger('focus'); });
@@ -92,7 +94,8 @@ $(function () {
     $('#addItemsForm').trigger('submit');
   });
 
-  $('.pdf-btn').on('click', function () { Common.toast('확인서 PDF 는 연동 예정입니다.'); });
+  $('#tlScroll').on('scroll', function () { $('.dd').removeClass('open'); });     // 기록 카드 ⋯ 메뉴도 fixed → 타임라인이 움직이면 닫는다
+  $('.pdf-btn').on('click', function () { $('.dd').removeClass('open'); Common.toast('확인서 PDF 는 연동 예정입니다.'); });
 
   /* 타임라인 높이 : 본문(#adPage) 맨 아래까지 남은 높이 (최소 320px). 폼을 열고 닫거나 창 크기가 바뀌면 다시 맞춘다 */
   function fitTimeline() {

@@ -24,8 +24,8 @@
 .fl-calendar th, .fl-calendar .fc-col-header-cell { background: var(--bg-card) !important; }
 .fl-calendar .fc-col-header-cell-cushion,
 .fl-calendar .fc-daygrid-day-number { color: var(--text) !important; font-size: 13px; text-decoration: none; }
-.fl-calendar .fc-day-sun .fc-col-header-cell-cushion, .fl-calendar .fc-day-sun .fc-daygrid-day-number { color: #f07178 !important; }
-.fl-calendar .fc-day-sat .fc-col-header-cell-cushion, .fl-calendar .fc-day-sat .fc-daygrid-day-number { color: #6aa8ff !important; }
+.fl-calendar .fc-day-sun .fc-col-header-cell-cushion, .fl-calendar .fc-day-sun .fc-daygrid-day-number { color: var(--primary) !important; }   /* 2026-11-29 : 일요일 빨강 → 메인 파랑 (빨간색 안 씀) */
+.fl-calendar .fc-day-sat .fc-col-header-cell-cushion, .fl-calendar .fc-day-sat .fc-daygrid-day-number { color: var(--text-2) !important; }   /* 토요일은 일요일(파랑)과 구분되게 회색 */
 .fl-calendar td { background: var(--bg-panel); }
 .fl-calendar td.fc-day-today { background: var(--fc-today-bg-color) !important; }
 .fl-calendar .fc-toolbar-title { font-size: 16px; color: var(--text); }

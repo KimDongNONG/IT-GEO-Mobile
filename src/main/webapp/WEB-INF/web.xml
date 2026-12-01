@@ -52,6 +52,13 @@
 			<param-value>classpath:servlet-context.xml</param-value>
 		</init-param>
 		<load-on-startup>1</load-on-startup>
+		<!-- [녹음 STT] 음성 파일 업로드 (api/mobile/voice/upload.do). 파일 25MB(Whisper 한도), 요청 전체 26MB.
+		     이 크기를 넘으면 컨트롤러 전에 MaxUploadSizeExceededException → GlobalExceptionHandler 413 -->
+		<multipart-config>
+			<max-file-size>26214400</max-file-size>
+			<max-request-size>27262976</max-request-size>
+			<file-size-threshold>0</file-size-threshold>
+		</multipart-config>
 	</servlet>
 
 	<servlet-mapping>

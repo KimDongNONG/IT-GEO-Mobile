@@ -101,9 +101,46 @@
 
 	<!-- 거주 가구 탭 : 세대 카드 (가림 처리는 ResidentService).
 	     순서 = 가장 취약한 순 (12단계) : 가구 가점 → 고립 등급(고위험고립 → 사회적고립) → 가구원 최고 나이 → 1인 가구 먼저 → id. JS 는 다시 정렬하지 않는다 -->
+	<!-- 2026-11-29 (revision 2-1) : 모달 전용 더미 신규 컬럼 (household 8 · person 28) 을 가구 단위로 묶어 붙인다. 집계(getResidentCount)에는 안 씀.
+	     가구원 값은 "가구원 중 1명이라도". 위기 신호 · 소득 구간 · 확인해 볼 제도 판단은 ResidentService.fillCrisis (reference/docs/시뮬레이션_결과.md 규칙) -->
 	<select id="getResidentList" parameterType="String" resultType="itgeo.to.ResidentTO">
 		SELECT y.*
+		     , h.med_inc_ratio, h.recog_inc_mon_amt, h.elec_arrears_yn, h.gas_dc_type, h.eitc_yn, h.eitc_amt, h.ctc_yn, h.ctc_amt
+		     , z.natl_tax_cnt, z.natl_tax_amt, z.local_tax_max, z.local_tax_amt, z.ei_loss_day, z.loss_no_ui_cnt, z.ui_cnt, z.ui_amt
+		     , z.biz_close_cnt, z.biz_close_day, z.biz_close_ind, z.wage_sum, z.gi_sum, z.earner_cnt
+		     , z.old65_no_pension_cnt, z.severe18_no_pension_cnt, z.dsbl_cnt, z.dsbl_pension, z.dsbl_pension_amt
+		     , z.nps_type, z.nps_amt, z.vet_type, z.vet_amt, z.copay_cnt, z.nhis_qual
 		  FROM (<include refid="mapper-resident.householdSelect"/>) y
+		  JOIN household h ON h.hh_id = y.resident_id
+		  LEFT JOIN (SELECT p.hh_id
+		                  , SUM(p.natl_tax_arrears_yn = 'Y')                                   natl_tax_cnt
+		                  , SUM(IFNULL(p.natl_tax_arrears_amt, 0))                             natl_tax_amt
+		                  , MAX(IFNULL(p.local_tax_arrears_amt, 0))                            local_tax_max
+		                  , SUM(IFNULL(p.local_tax_arrears_amt, 0))                            local_tax_amt
+		                  , MAX(NULLIF(p.ei_loss_day, ''))                                     ei_loss_day
+		                  , SUM(NULLIF(p.ei_loss_day, '') IS NOT NULL AND IFNULL(p.ui_yn, 'N') &lt;&gt; 'Y') loss_no_ui_cnt
+		                  , SUM(p.ui_yn = 'Y')                                                 ui_cnt
+		                  , SUM(IFNULL(p.ui_mon_amt, 0))                                       ui_amt
+		                  , SUM(p.biz_close_yn = 'Y')                                          biz_close_cnt
+		                  , MAX(NULLIF(p.biz_close_day, ''))                                   biz_close_day
+		                  , GROUP_CONCAT(DISTINCT NULLIF(p.biz_close_ind_nm, '') SEPARATOR ' · ') biz_close_ind
+		                  , SUM(IFNULL(p.wage_tot_amt, 0))                                     wage_sum
+		                  , SUM(IFNULL(p.gi_amt, 0))                                           gi_sum
+		                  , SUM(IFNULL(p.wage_tot_amt, 0) + IFNULL(p.gi_amt, 0) > 0)           earner_cnt
+		                  , SUM(p.age >= 65 AND IFNULL(p.basic_pension_yn, 'N') &lt;&gt; 'Y')          old65_no_pension_cnt
+		                  , SUM(p.age >= 18 AND p.dsbl_grade_nm = '심한 장애' AND IFNULL(p.dsbl_pension_type, '') &lt;&gt; '장애인연금') severe18_no_pension_cnt
+		                  , SUM(p.dsbl_yn = 'Y')                                               dsbl_cnt
+		                  , GROUP_CONCAT(DISTINCT NULLIF(p.dsbl_pension_type, '') SEPARATOR ' · ') dsbl_pension
+		                  , SUM(IFNULL(p.dsbl_pension_mon_amt, 0))                             dsbl_pension_amt
+		                  , GROUP_CONCAT(DISTINCT NULLIF(p.nps_type, '') SEPARATOR ' · ')      nps_type
+		                  , SUM(IFNULL(p.nps_mon_amt, 0))                                      nps_amt
+		                  , GROUP_CONCAT(DISTINCT NULLIF(p.vet_type, '') SEPARATOR ' · ')      vet_type
+		                  , SUM(IFNULL(p.vet_mon_amt, 0))                                      vet_amt
+		                  , SUM(p.near_poor_copay_yn = 'Y')                                    copay_cnt
+		                  , GROUP_CONCAT(DISTINCT NULLIF(p.nhis_qual_type, '') SEPARATOR ' · ') nhis_qual
+		               FROM person p
+		               JOIN residency r3 ON r3.hh_id = p.hh_id AND r3.bld_id = #{bldId}
+		              GROUP BY p.hh_id) z ON z.hh_id = y.resident_id
 		 ORDER BY y.priority DESC
 		     , CASE y.risk_grade WHEN '고위험고립' THEN 0 WHEN '사회적고립' THEN 1 ELSE 2 END
 		     , y.max_age DESC

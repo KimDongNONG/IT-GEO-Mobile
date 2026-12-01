@@ -4,16 +4,26 @@
 
 	<!-- ================================================================
 	     현장확인 = survey_list(리스트) + survey_plan(담긴 건물, factor_id → 어느 분석의 어느 건물·몇 점)
-	              + visit_history(방문) + survey_record(조사 기록 = 확인 완료)
+	              + visit_history(방문 · 결과) + survey_record(조사 기록)
+	     조사 기록이 있다고 완료가 아니다. 완료 여부는 mapper-status.xml 의 공통 규칙(건물의 현재 상태)으로 정한다 (2026-11-25)
 	     ================================================================ -->
 
-	<!-- 리스트 1개 + 건물 수 · 완료 수 · 첫 건물. 구(sgg_cd) = survey_list.sgg_cd (한 리스트 = 한 구), 없는 옛 리스트는 첫 건물의 구 -->
+	<!-- 리스트 항목 1건(p = survey_plan, pf = 그 항목의 vulnerability_factor, s = survey_list)이 가리키는 건물의 현재 상태 -->
+	<sql id="itemOutcome"><include refid="mapper-status.outcome"><property name="owner" value="s.user_id"/><property name="bld" value="pf.bld_id"/></include></sql>
+
+	<!-- 리스트 1개 + 건물 수 · 완료 수 · 기록 있는 건물 수 · 첫 건물.
+	       done_cnt    = 건물의 현재 상태가 완료인 항목 수 (부재 · 거부 · 보류는 세지 않는다)
+	       visited_cnt = 이 리스트에서 조사 기록을 한 번이라도 남긴 항목 수 (결과와 상관없음. 리스트 삭제 보호 · "조사 중" 표시에 쓴다)
+	     구(sgg_cd) = survey_list.sgg_cd (한 리스트 = 한 구), 없는 옛 리스트는 첫 건물의 구 -->
 	<sql id="listSelect">
 		SELECT s.survey_id, s.user_id, s.title, s.move_mode
 		     , DATE_FORMAT(s.created_at, '%Y-%m-%d') created_at
 		     , DATE_FORMAT(s.updated_at, '%Y-%m-%d') updated_at
 		     , (SELECT COUNT(*) FROM survey_plan p WHERE p.survey_id = s.survey_id) item_cnt
-		     , (SELECT COUNT(DISTINCT p.plan_id) FROM survey_plan p JOIN survey_record r ON r.plan_id = p.plan_id WHERE p.survey_id = s.survey_id) done_cnt
+		     , (SELECT COUNT(*) FROM survey_plan p JOIN vulnerability_factor pf ON pf.factor_id = p.factor_id
+		         WHERE p.survey_id = s.survey_id
+		           AND <include refid="mapper-field.itemOutcome"/> IN <include refid="mapper-status.doneOutcomes"/>) done_cnt
+		     , (SELECT COUNT(DISTINCT p.plan_id) FROM survey_plan p JOIN survey_record r ON r.plan_id = p.plan_id WHERE p.survey_id = s.survey_id) visited_cnt
 		     , IFNULL(s.sgg_cd, (SELECT b.sgg_cd FROM survey_plan p JOIN vulnerability_factor f ON f.factor_id = p.factor_id JOIN building b ON b.bld_id = f.bld_id
 		         WHERE p.survey_id = s.survey_id ORDER BY p.visit_order, p.plan_id LIMIT 1)) sgg_cd
 		     , (SELECT b.emd_nm FROM survey_plan p JOIN vulnerability_factor f ON f.factor_id = p.factor_id JOIN building b ON b.bld_id = f.bld_id
@@ -79,20 +89,30 @@
 		UPDATE survey_list SET move_mode = #{moveMode} WHERE survey_id = #{surveyId} AND user_id = #{userId}
 	</update>
 
-	<!-- 리스트 항목 (방문 순서대로) -->
+	<!-- 리스트 항목 (방문 순서대로).
+	       outcome                          = 건물의 현재 상태 (다른 리스트에서 재방문해 완료한 것도 반영)
+	       checked_at · check_result · check_content = 이 항목에 직접 남긴 기록 중 방문 일시가 가장 늦은 것 (없으면 NULL) -->
 	<select id="getFieldItemList" resultType="itgeo.to.FieldItemTO">
 		SELECT p.plan_id, p.survey_id, p.factor_id, f.bld_id, p.visit_order, DATE_FORMAT(p.plan_date, '%Y-%m-%d') plan_date
 		     , b.addr, b.bld_nm, b.use_nm, b.emd_nm, b.sgg_cd, b.useapr_day, b.grnd_flr, b.ugrnd_flr, b.lat, b.lng
 		     , b.welf_nm, b.welf_dist, b.hosp_nm, b.hosp_dist
 		     , CAST(f.vulnerability_score AS SIGNED) score
-		     , CONCAT_WS(' · ', IF(b.ugrnd_res = 1, '지하층', NULL), IF(b.sp_type = '고시원', '고시원', NULL), IF(b.viol_yn = '1', '위반건축물', NULL)
-		                      , IF(b.flood_cnt >= 1, '침수', NULL), IF(b.elev_m &lt;= 15, '저지대', NULL)) factor_text
+		     , <include refid="mapper-archive.savedModelExpr"/> score_model
+		     , <choose><when test="@itgeo.to.AnalysisCriteriaTO@modelBConfig()"><include refid="mapper-building.bAreaText"/></when><otherwise>CONCAT_WS(' · ', IF(b.ugrnd_res = 1, '지하층', NULL), IF(b.sp_type = '고시원', '고시원', NULL), IF(b.viol_yn = '1', '위반건축물', NULL)
+		                      , IF(b.flood_cnt >= 1, '침수', NULL), IF(b.elev_m &lt;= 15, '저지대', NULL))</otherwise></choose> factor_text
+		     , IFNULL(rs.vuln_hh_cnt, 0) vuln_hh_cnt
+		     , <include refid="mapper-archive.scenExpr"/> scen_key
+		     , CASE WHEN JSON_VALID(l.criteria) THEN JSON_UNQUOTE(JSON_EXTRACT(l.criteria, '$.scenario')) END scen_base
 		     , (SELECT DATE_FORMAT(MAX(r.created_at), '%Y-%m-%d %H:%i') FROM survey_record r WHERE r.plan_id = p.plan_id) checked_at
-		     , (SELECT v.result FROM survey_record r JOIN visit_history v ON v.visit_id = r.visit_id WHERE r.plan_id = p.plan_id ORDER BY r.record_id DESC LIMIT 1) check_result
-		     , (SELECT r.content FROM survey_record r WHERE r.plan_id = p.plan_id ORDER BY r.record_id DESC LIMIT 1) check_content
+		     , (SELECT v.result FROM survey_record r JOIN visit_history v ON v.visit_id = r.visit_id WHERE r.plan_id = p.plan_id ORDER BY v.visited_at DESC, r.record_id DESC LIMIT 1) check_result
+		     , (SELECT r.content FROM survey_record r JOIN visit_history v ON v.visit_id = r.visit_id WHERE r.plan_id = p.plan_id ORDER BY v.visited_at DESC, r.record_id DESC LIMIT 1) check_content
+		     , <include refid="mapper-status.outcome"><property name="owner" value="s.user_id"/><property name="bld" value="f.bld_id"/></include> outcome
 		  FROM survey_plan p
+		  JOIN survey_list s ON s.survey_id = p.survey_id
 		  JOIN vulnerability_factor f ON f.factor_id = p.factor_id
+		  JOIN vulnerability_list l ON l.vulnerability_id = f.vulnerability_id
 		  JOIN building b ON b.bld_id = f.bld_id
+		  <include refid="mapper-building.statJoin"/>
 		 WHERE p.survey_id = #{surveyId}
 		 ORDER BY p.visit_order IS NULL, p.visit_order, p.plan_id
 	</select>
@@ -145,12 +165,14 @@
 	<select id="getPickList" resultType="itgeo.to.ArchiveRowTO">
 		SELECT f.factor_id, f.vulnerability_id, l.title, f.bld_id, b.sgg_cd, b.emd_nm, b.addr, b.bld_nm, b.use_nm, b.lat, b.lng
 		     , CAST(f.vulnerability_score AS SIGNED) score
+		     , <include refid="mapper-archive.savedModelExpr"/> score_model
 		     , IFNULL(rs.vuln_hh_cnt, 0) vuln_hh_cnt, IFNULL(rs.priority_sum, 0) priority_sum
-		     , CONCAT_WS(' · ', IF(b.ugrnd_res = 1, '지하층', NULL), IF(b.sp_type = '고시원', '고시원', NULL), IF(b.viol_yn = '1', '위반건축물', NULL)) factor_text
+		     , <choose><when test="@itgeo.to.AnalysisCriteriaTO@modelBConfig()"><include refid="mapper-building.bAreaText"/></when><otherwise>CONCAT_WS(' · ', IF(b.ugrnd_res = 1, '지하층', NULL), IF(b.sp_type = '고시원', '고시원', NULL), IF(b.viol_yn = '1', '위반건축물', NULL))</otherwise></choose> factor_text
 		     , DATE_FORMAT(f.evaluated_at, '%Y-%m-%d') saved_at
 		     , <include refid="mapper-archive.scenExpr"/> scen_key
 		     , CASE WHEN JSON_VALID(l.criteria) THEN JSON_UNQUOTE(JSON_EXTRACT(l.criteria, '$.scenario')) END scen_base
 		     , <include refid="mapper-archive.statusExpr"/> status
+		     , <include refid="mapper-archive.myOutcome"/> outcome
 		     , (SELECT sp.survey_id FROM survey_plan sp WHERE sp.factor_id = f.factor_id ORDER BY sp.plan_id LIMIT 1) survey_id
 		     , (SELECT sl.title FROM survey_plan sp JOIN survey_list sl ON sl.survey_id = sp.survey_id WHERE sp.factor_id = f.factor_id ORDER BY sp.plan_id LIMIT 1) survey_title
 		  FROM vulnerability_factor f

@@ -17,17 +17,13 @@ public class LoginController {
 	@Autowired
 	MemberService memberService;
 
-	// GET loginform.do : 이미 로그인돼 있으면 지도로
+	// GET loginform.do : 로그인 전 = 로그인 창, 로그인 후 = 같은 화면에 바로 가기 메뉴 (login.jsp 가 세션을 보고 고른다, 2026-12-01)
 	@GetMapping("loginform.do")
-	public String loginForm(HttpServletRequest req) {
-		HttpSession session = req.getSession(false);
-		if (session != null && session.getAttribute("loginMember") != null) {
-			return "redirect:map.do";
-		}
+	public String loginForm() {
 		return "login";
 	}
 
-	// POST login.do : 성공 → 세션 loginMember(user_id 포함) → map.do, 실패 → login.jsp (msg)
+	// POST login.do : 성공 → 세션 loginMember(user_id 포함) → loginform.do(바로 가기 메뉴), 실패 → login.jsp (msg)
 	@PostMapping("login.do")
 	public String login(@RequestParam("loginId") String loginId, @RequestParam("pw") String pw, HttpServletRequest req) {
 		MemberTO member = memberService.login(loginId, pw);
@@ -38,7 +34,7 @@ public class LoginController {
 		}
 		HttpSession session = req.getSession();
 		session.setAttribute("loginMember", member);
-		return "redirect:map.do";
+		return "redirect:loginform.do";
 	}
 
 	// GET logout.do

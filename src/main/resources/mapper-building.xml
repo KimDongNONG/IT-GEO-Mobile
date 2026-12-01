@@ -25,11 +25,26 @@
 	<sql id="ptLow">(CASE WHEN #{lowOn} AND b.elev_m &lt;= #{lowElev} THEN #{floodPt} / <include refid="mapper-building.floodOnCnt"/> ELSE 0 END)</sql>
 	<sql id="ptCheap">(CASE WHEN #{cheapOn} AND b.price_pct IS NOT NULL AND b.price_pct &lt;= #{cheapPct} THEN #{econPt} ELSE 0 END)</sql>
 
-	<!-- 현장 확인됨 (9단계) : 기간 안(checkedMonths 3 | 12 | 0 = 전체 | -1 = 끄기) 방문 기록이 있는 건물.
-	     건물마다 EXISTS 를 돌리면 72,961동 × 서브쿼리라 느려서, 기간 안 확인 건물(수십 동)을 먼저 뽑아 LEFT JOIN 한다 -->
-	<sql id="checkedJoin">LEFT JOIN (SELECT DISTINCT vh.bld_id FROM visit_history vh
-		WHERE #{checkedMonths} >= 0 AND (#{checkedMonths} &lt;= 0 OR vh.visited_at >= DATE_SUB(NOW(), INTERVAL #{checkedMonths} MONTH))) ch ON ch.bld_id = b.bld_id</sql>
-	<sql id="checkedExists">(ch.bld_id IS NOT NULL)</sql>
+	<!-- 현장 확인 표시 (9단계 → 2026-11-25 2단계에서 기준 정리).
+	     예전 : 기간 안에 방문 기록이 하나라도 있으면(누가 갔든, 결과가 부재 · 거부여도) "현장 확인됨".
+	     지금 : 두 가지를 따로 본다. 둘 다 로그인한 담당자(userId)의 기록 기준이고, 기간은 checkedMonths (3 | 12 | 0 = 전체 | -1 = 끄기).
+	       visited  방문 이력 있음   = 기간 안에 그 담당자의 방문 기록이 있다 (결과와 상관없음)
+	       checked  확인 완료       = 방문 이력이 있고, 그 건물의 현재 상태가 완료다 (가장 최근 방문이 면담. mapper-status.xml 공통 규칙)
+	     예) 11/4 부재 → 11/8 면담 : visited · checked 둘 다.   11/4 면담 → 11/8 부재 : visited 만 (완료로 표시하지 않는다)
+	     건물마다 서브쿼리를 돌리면 72,961동이라 느려서, 방문 이력이 있는 건물(수십 동)을 먼저 뽑아 LEFT JOIN 하고
+	     완료 여부는 그 건물들에만 계산한다 (CASE 로 ch 가 있을 때만) -->
+	<sql id="checkedJoin">LEFT JOIN (SELECT ck_v.bld_id, MAX(ck_v.visited_at) last_visited_at
+		  FROM survey_record ck_r
+		  JOIN visit_history ck_v ON ck_v.visit_id  = ck_r.visit_id
+		  JOIN survey_plan   ck_p ON ck_p.plan_id   = ck_r.plan_id
+		  JOIN survey_list   ck_l ON ck_l.survey_id = ck_p.survey_id
+		 WHERE ck_l.user_id = #{userId}
+		   AND #{checkedMonths} >= 0 AND (#{checkedMonths} &lt;= 0 OR ck_v.visited_at >= DATE_SUB(NOW(), INTERVAL #{checkedMonths} MONTH))
+		 GROUP BY ck_v.bld_id) ch ON ch.bld_id = b.bld_id</sql>
+	<sql id="visitedExists">(ch.bld_id IS NOT NULL)</sql>
+	<sql id="checkedExists">(CASE WHEN ch.bld_id IS NULL THEN 0
+	      ELSE (<include refid="mapper-status.outcome"><property name="owner" value="#{userId}"/><property name="bld" value="b.bld_id"/></include>
+	            IN <include refid="mapper-status.doneOutcomes"/>) END)</sql>
 
 	<!-- 점수 = 주거 공간 GREATEST + 건물 상태 합 + 침수 위험 합 + 경제 여건, ROUND 정수 (기본 45/20/25/10 : 반지하 + 노후 + 저지대 = 45 + 10 + 12.5 = 68).
 	     묶음 점수 #{spacePt} … = 가중치를 합 100 으로 환산한 값 (AnalysisCriteriaTO.getSpacePt) -->
@@ -38,6 +53,49 @@
 		+ <include refid="mapper-building.ptOld"/> + <include refid="mapper-building.ptViol"/>
 		+ <include refid="mapper-building.ptFlood"/> + <include refid="mapper-building.ptLow"/>
 		+ <include refid="mapper-building.ptCheap"/>) AS SIGNED)</sql>
+
+	<!-- ================================================================
+	     점수 모델 B (2026-11-23, app.analysis.model = b 일 때만. 기본 legacy 는 위 scoreExpr 그대로)
+	     대상 = units > 0 (48,463동). 영역 값은 0~1, 점수 = 100 × Σ(가중치 × 영역) ÷ Σ가중치, 소수 여섯째 자리 (Python 기준선 v5_00_baseline.py ROUND = 6).
+	     둘째 자리로 반올림하면 34.686165 → 34.69 처럼 환산 60점 경계(34.6875)를 넘는 건물이 생긴다 (7,136 ≠ 7,135). 화면 표시만 버림 정수
+	     연수를 모르면(ageExpr NULL) 건물 상태 O 를 빼고 나머지 세 영역으로. 기준 연도는 2026 고정 (YEAR(CURDATE()) 아님)
+	     숫자(30, 36, 5, 15, 10.8, 500, 177.96, 750, 372.64)는 분석 기준선 v5_00_baseline.py 와 같다. 바꾸지 말 것
+	     ================================================================ -->
+	<!-- 연수 : 사용승인일이 4 · 6 · 8자리 숫자이고 연도가 1900~2026 일 때만. SIGNED (UNSIGNED 면 연수 - 30 이 음수일 때 오류) -->
+	<sql id="ageExpr">(CASE WHEN b.useapr_day REGEXP '^[0-9]{4}([0-9]{2}([0-9]{2})?)?$'
+	          AND CAST(LEFT(b.useapr_day, 4) AS SIGNED) BETWEEN 1900 AND 2026
+	         THEN 2026 - CAST(LEFT(b.useapr_day, 4) AS SIGNED) END)</sql>
+	<!-- 거처 H : 지하층 보유(ugrnd_res = 1) 또는 숙박형 거처(sp_type 있음 : 고시원 · 여관 · 여인숙) -->
+	<sql id="bH">(CASE WHEN b.ugrnd_res = 1 OR NULLIF(b.sp_type, '') IS NOT NULL THEN 1 ELSE 0 END)</sql>
+	<!-- 건물 상태 O : (연수 - 30) / 36 을 0~1 로. 연수를 모르면 NULL -->
+	<sql id="bO">LEAST(1, GREATEST(0, (<include refid="mapper-building.ageExpr"/> - 30) / 36.0))</sql>
+	<!-- 지형·재해 R : 침수 기록 연도 수 / 5 와 경사((경사 - 15) / 10.8, 15도 미만이면 0) 중 큰 값 -->
+	<sql id="bR">GREATEST(LEAST(1, b.flood_cnt / 5.0),
+	         CASE WHEN b.slope_deg >= 15 THEN LEAST(1, (b.slope_deg - 15) / 10.8) ELSE 0 END)</sql>
+	<!-- 폭우 시나리오 F (2026-11-24) : 침수 기록 연도 수 / 5, 최대 1. 폭우에서만 R 대신 쓴다 (경사는 점수에서 뺌. 상세 속성 · 경사 조건 검색은 그대로) -->
+	<sql id="bF">LEAST(1, b.flood_cnt / 5.0)</sql>
+	<!-- 시나리오별 세 번째 영역 : 폭우 = F, 그 밖(기본 · 한파) = R. 파라미터는 AnalysisCriteriaTO (scenRain = 모델 B 이고 scenario = rain) -->
+	<sql id="bRS"><choose><when test="scenRain"><include refid="mapper-building.bF"/></when><otherwise><include refid="mapper-building.bR"/></otherwise></choose></sql>
+	<!-- 생활시설 접근성 A : 버스 (거리 - 500) / 177.96, 의료 (거리 - 750) / 372.64 를 각각 0~1 로 자른 평균 -->
+	<sql id="bA">((LEAST(1, GREATEST(0, (b.bus_dist - 500) / 177.96))
+	        + LEAST(1, GREATEST(0, (b.hosp_dist - 750) / 372.64))) / 2)</sql>
+	<!-- 점수 B (0~100, 소수 여섯째 자리). units > 0 이 아니면 NULL -->
+	<sql id="scoreExprB">(CASE WHEN b.units > 0 THEN ROUND(100 * (
+		    #{weightH} * <include refid="mapper-building.bH"/>
+		  + IFNULL(#{weightO} * <include refid="mapper-building.bO"/>, 0)
+		  + #{weightR} * <include refid="mapper-building.bRS"/>
+		  + #{weightA} * <include refid="mapper-building.bA"/>)
+		/ (#{weightH} + CASE WHEN <include refid="mapper-building.ageExpr"/> IS NULL THEN 0 ELSE #{weightO} END + #{weightR} + #{weightA}), 6) END)</sql>
+	<!-- 모델 B 영역 이름 (값이 0 보다 큰 영역, b = building). 현장확인 리스트 · 보관함 고르기 목록처럼 점수 조회가 없는 곳에서 쓴다 -->
+	<sql id="bAreaText">CONCAT_WS(' · ',
+		  IF(<include refid="mapper-building.bH"/> > 0, '거처 특성', NULL), IF(IFNULL(<include refid="mapper-building.bO"/>, 0) > 0, '건물 상태', NULL)
+		, IF(<include refid="mapper-building.bR"/> > 0, '지형·재해', NULL), IF(<include refid="mapper-building.bA"/> > 0, '생활시설 접근성', NULL))</sql>
+
+	<!-- 모델 B 환산 기준 (MapService.prepareScale) : 3개 구 점수 대상 전체에서 계산 점수 상위 300개. 구 · 동 · 화면 범위와 상관없이 전체에서 -->
+	<select id="getScoreTopB" parameterType="itgeo.to.AnalysisCriteriaTO" resultType="double">
+		SELECT s.score FROM (SELECT <include refid="mapper-building.scoreExprB"/> score FROM building b WHERE b.units > 0) s
+		 ORDER BY s.score DESC LIMIT 300
+	</select>
 
 	<!-- 옥탑 거주 건물 = bld_resident_stat.rooftop_hh_cnt > 0 (04 에서 한 번 계산. residency 를 매번 훑지 않는다) -->
 	<sql id="statJoin">LEFT JOIN bld_resident_stat rs ON rs.bld_id = b.bld_id</sql>
@@ -64,7 +122,20 @@
 		     , CEIL(<include refid="mapper-building.ptFlood"/>)   pt_flood
 		     , CEIL(<include refid="mapper-building.ptLow"/>)     pt_low
 		     , CEIL(<include refid="mapper-building.ptCheap"/>)   pt_cheap
-		     , <include refid="mapper-building.scoreExpr"/> score
+		     , <choose><when test="modelB"><include refid="mapper-building.scoreExprB"/></when><otherwise><include refid="mapper-building.scoreExpr"/></otherwise></choose> score
+		     <if test="modelB">
+		     , <include refid="mapper-building.bH"/> score_h
+		     , <include refid="mapper-building.bO"/> score_o
+		     , <include refid="mapper-building.bRS"/> score_r   /* 폭우 = F (침수 기록), 그 밖 = R (지형·재해) */
+		     <if test="scenCold and scaleBoundary != null">
+		     /* 한파 현장확인 (2026-11-24) : 기본 B 후보 중 사용승인 연도 &lt;= 1979 = Y, 후보인데 사용승인일 없음 = U (확인 불가), 그 밖 NULL */
+		     , CASE WHEN NOT (<include refid="mapper-building.scoreExprB"/> >= #{scaleBoundary}) THEN NULL
+		            WHEN <include refid="mapper-building.ageExpr"/> IS NULL THEN 'U'
+		            WHEN <include refid="mapper-building.ageExpr"/> >= #{coldAgeMin} THEN 'Y' END cold_check
+		     </if>
+		     , <include refid="mapper-building.bA"/> score_a
+		     , (IFNULL(b.units, 0) > 0) score_target   /* 모델 B 분석 대상 여부 (units 가 NULL 이어도 대상 아님) */
+		     </if>
 		     , CASE WHEN b.useapr_day IS NOT NULL AND LENGTH(b.useapr_day) = 8
 		            THEN YEAR(CURDATE()) - CAST(LEFT(b.useapr_day, 4) AS UNSIGNED) END bld_age
 		     , IFNULL(rs.vuln_hh_cnt, 0)  vuln_hh_cnt
@@ -73,19 +144,47 @@
 		     , IFNULL(rs.old75_cnt, 0)    old75_cnt
 		     , IFNULL(rs.severe_cnt, 0)   severe_cnt
 		     , <include refid="mapper-building.checkedExists"/> checked
+		     , <include refid="mapper-building.visitedExists"/> visited
 		  FROM building b
 		  <include refid="mapper-building.statJoin"/>
 		  <include refid="mapper-building.checkedJoin"/>
 		 WHERE 1 = 1
+		 <!-- 모델 B : 분석 대상(units > 0)만 지도 · 후보 목록 · 집계에. 아래는 대상이 아니어도 보여 준다 (점수 NULL → 화면 "분석 대상 아님")
+		      건물 하나 상세(bldId), 일반 주소 검색(q), 보관함 목록(archiveScope : 이미 저장한 건물은 그대로 보여야 함) -->
+		 <if test="scoreTargetOnly">AND b.units > 0</if>
+		 <!-- 보관함 목록 (2026-12-01) : 7만 동 전부가 아니라 내 보관함 건물만 점수 계산 (바깥 archiveRows 가 어차피 이 건물들만 고른다) -->
+		 <if test="archiveScope">AND b.bld_id IN (SELECT af.bld_id FROM vulnerability_factor af
+		                                          JOIN vulnerability_list al ON al.vulnerability_id = af.vulnerability_id
+		                                         WHERE al.user_id = #{userId} AND al.is_active = 1)</if>
+		 <if test="filterOn"><include refid="mapper-building.filterWhereB"/></if>
 		 <include refid="mapper-building.areaWhere"/>
 	</sql>
 
+	<!-- 모델 B 조건별 조회 (2026-11-23 4차, AnalysisCriteriaTO.filter*). 고른 조건을 모두 충족(AND). 점수 · 가중치 · 환산 기준(getScoreTopB = 3개 구 전체 300번째)은 그대로이고 보기만 좁힌다.
+	     우선확인 후보 = 계산 점수 >= 지금 가중치의 3개 구 전체 300번째 점수 (MapService.prepareScale 이 넣은 scaleBoundary). 조건 · 지역 안에서 300위를 다시 구하지 않는다 -->
+	<sql id="filterWhereB">
+		<if test="filterUgrnd">AND b.ugrnd_res = 1</if>
+		<if test="filterLodging">AND b.sp_type IN ('고시원', '여관', '여인숙')</if>
+		<if test="filterFloodMin != null">AND b.flood_cnt >= #{filterFloodMin}</if>
+		<if test="filterAgeMin != null">AND <include refid="mapper-building.ageExpr"/> >= #{filterAgeMin}</if>
+		<if test="filterSlopeMin != null">AND b.slope_deg > #{filterSlopeMin}</if>
+		<if test="filterViol">AND b.viol_yn = '1'</if>
+		<if test="filterLowElev != null">AND b.elev_m &lt;= #{filterLowElev}</if>
+		<if test="filterCheapPct != null">AND b.price_pct IS NOT NULL AND b.price_pct &lt;= #{filterCheapPct}</if>
+		<if test="filterCand and !clusterAll and scaleBoundary != null">AND <include refid="mapper-building.scoreExprB"/> >= #{scaleBoundary}</if>
+		<!-- 한파 [한파 현장확인만] : 기본 B 후보 ∩ 사용승인 연도 <= 1979 (ageExpr >= 2026 - 1979). 사용승인일이 없는 후보(확인 불가)는 [전체 보기]에서만 -->
+		<if test="coldFilter and !clusterAll and scaleBoundary != null">AND <include refid="mapper-building.scoreExprB"/> >= #{scaleBoundary} AND <include refid="mapper-building.ageExpr"/> >= #{coldAgeMin}</if>
+	</sql>
+
 	<!-- "지하층 · 노후 · 침수" (바깥 쿼리, t 기준) -->
-	<sql id="factorText">CONCAT_WS(' · ',
+	<!-- 결과 리스트 한 줄 요인 문구. legacy = 요인 이름, 모델 B = 값이 0 보다 큰 영역 이름 (두 체계를 섞지 않는다) -->
+	<sql id="factorText"><choose><when test="modelB">CONCAT_WS(' · ',
+		  IF(t.score_h > 0, '거처 특성', NULL), IF(t.score_o > 0, '건물 상태', NULL)
+		, IF(t.score_r > 0, <choose><when test="scenRain">'침수 기록'</when><otherwise>'지형·재해'</otherwise></choose>, NULL), IF(t.score_a > 0, '생활시설 접근성', NULL))</when><otherwise>CONCAT_WS(' · ',
 		  IF(t.pt_ugrnd   > 0, '지하층', NULL), IF(t.pt_gosiwon > 0, '고시원', NULL)
 		, IF(t.pt_rooftop > 0, '옥탑', NULL),   IF(t.pt_viol    > 0, '위반건축물', NULL)
 		, IF(t.pt_old     > 0, '노후', NULL),   IF(t.pt_flood   > 0, '침수', NULL)
-		, IF(t.pt_low     > 0, '저지대', NULL), IF(t.pt_cheap   > 0, '저가', NULL))</sql>
+		, IF(t.pt_low     > 0, '저지대', NULL), IF(t.pt_cheap   > 0, '저가', NULL))</otherwise></choose></sql>
 
 	<!-- 구·동 선택 목록 -->
 	<!-- 법정동 목록 (+ 건물 범위). gu 가 있으면 그 구만 -->
@@ -121,42 +220,69 @@
 	</select>
 
 	<!-- 구 단위 요약 : 구마다 전체 · 기준점 이상 건물 수 ("위험 N곳") -->
+	<!-- 구 요약 : scoredSelect 를 감싸지 않고 구별로 바로 집계 (2026-11-25, 팀원 최적화).
+	     점수식 · 조인 · WHERE 는 scoredSelect 와 같아야 한다 (모델 B · 폭우 bRS · 한파 coldFilter · 조건별 검색 filterWhereB · 지역 areaWhere · legacy scoreExpr).
+	     scoredSelect 를 바꾸면 여기도 같이 바꿀 것 -->
 	<select id="getGuSummary" parameterType="itgeo.to.AnalysisCriteriaTO" resultType="itgeo.to.GuTO">
-		SELECT t.sgg_cd, AVG(t.lat) lat, AVG(t.lng) lng, COUNT(*) total, SUM(t.score >= #{scoreMin}) risk_count, SUM(t.checked) checked_cnt
-		  FROM (<include refid="mapper-building.scoredSelect"/>) t
-		 GROUP BY t.sgg_cd
-		 ORDER BY t.sgg_cd
+		SELECT b.sgg_cd, AVG(b.lat) lat, AVG(b.lng) lng, COUNT(*) total
+		     , SUM(<choose><when test="modelB"><include refid="mapper-building.scoreExprB"/></when><otherwise><include refid="mapper-building.scoreExpr"/></otherwise></choose> >= #{scoreMinRaw}) risk_count
+		     , SUM(<include refid="mapper-building.checkedExists"/>) checked_cnt
+		     , SUM(<include refid="mapper-building.visitedExists"/>) visited_cnt
+		  FROM building b
+		  <include refid="mapper-building.statJoin"/>
+		  <include refid="mapper-building.checkedJoin"/>
+		 WHERE 1 = 1
+		 <if test="scoreTargetOnly">AND b.units > 0</if>
+		 <if test="filterOn"><include refid="mapper-building.filterWhereB"/></if>
+		 <include refid="mapper-building.areaWhere"/>
+		 GROUP BY b.sgg_cd
+		 ORDER BY b.sgg_cd
 	</select>
 
 	<!-- 격자 묶음 (살피구로 AnalysisService.clusters() 와 같은 결과를 SQL 로)
 	     bbox 로 먼저 거르고(idx_building_coords), 칸 = FLOOR(lng/cell), FLOOR(lat/cellLat).
 	     hist = 점수 구간별 건물 수 (80+, 60~79, 40~59, 40 미만), risk_count = scoreMin 이상 -->
+	<!-- clusterAll (모델 B · 우선확인 후보만, 2026-11-27) : 후보만 고르면 칸 안 건물이 전부 80점 이상이라 링이 늘 빨강 한 색이었다.
+	     그래서 이때는 후보 조건만 빼고(나머지 조건 · 지역은 그대로) 칸 안 분석 대상 전체를 읽는다 (CLAUDE.md 도넛 규칙과 같게) :
+	     가운데 숫자(size) = 칸 안 전체 건물 수, 링 색 비율(h_*) = 전체, 빨간 배지(risk_count) = 우선확인 후보 수(목록 · 구 합과 같은 수),
+	     도넛 위치 = 후보들의 평균. 후보가 없는 칸은 그리지 않는다 -->
 	<select id="getClusterList" parameterType="itgeo.to.AnalysisCriteriaTO" resultType="itgeo.to.ClusterTO">
 		SELECT FLOOR(t.lng / #{cell})    ix
 		     , FLOOR(t.lat / #{cellLat}) iy
 		     , COUNT(*)                  size
-		     , IFNULL(AVG(CASE WHEN t.score >= #{scoreMin} THEN t.lng END), AVG(t.lng)) lng   /* 도넛 위치 = 기준점 이상 건물들의 평균 (없으면 전체 평균) */
-		     , IFNULL(AVG(CASE WHEN t.score >= #{scoreMin} THEN t.lat END), AVG(t.lat)) lat
-		     , SUM(t.score >= #{scoreMin}) risk_count
+		     , SUM(t.cand)               cand_cnt   /* 2026-11-29 (revision 2-3) : 후보만 보기에서 가운데 숫자 = 칸 안 후보 수 (MapService 가 size 로 옮김) */
+		     , IFNULL(AVG(CASE WHEN t.cand = 1 AND t.score >= #{scoreMinRaw} THEN t.lng END), AVG(CASE WHEN t.cand = 1 THEN t.lng END)) lng   /* 도넛 위치 = 기준점 이상 건물들의 평균 (없으면 전체 평균) */
+		     , IFNULL(AVG(CASE WHEN t.cand = 1 AND t.score >= #{scoreMinRaw} THEN t.lat END), AVG(CASE WHEN t.cand = 1 THEN t.lat END)) lat
+		     , SUM(t.cand = 1 AND t.score >= #{scoreMinRaw}) risk_count
 		     , SUM(t.checked)            checked_cnt
-		     , MAX(t.score)              max_score
-		     , SUM(t.score >= 80)                       h_red
-		     , SUM(t.score >= 60 AND t.score &lt; 80)   h_orange
-		     , SUM(t.score >= 40 AND t.score &lt; 60)   h_yellow
-		     , SUM(t.score &lt; 40)                     h_green
-		     , MIN(t.lng) min_lng, MIN(t.lat) min_lat, MAX(t.lng) max_lng, MAX(t.lat) max_lat
-		     , MAX(t.bld_id) one_bld_id, MAX(t.bld_nm) one_bld_nm, MAX(t.addr) one_addr, MAX(t.use_nm) one_use_nm
+		     , SUM(t.visited)            visited_cnt
+		     , MAX(CASE WHEN t.cand = 1 THEN t.score END) max_score
+		     , SUM(t.score >= #{band80Raw})                          h_red
+		     , SUM(t.score >= #{band60Raw} AND t.score &lt; #{band80Raw}) h_orange
+		     , SUM(t.score >= #{band40Raw} AND t.score &lt; #{band60Raw}) h_yellow
+		     , SUM(t.score &lt; #{band40Raw})                        h_green
+		     /* 범위(extent) = 도넛 숫자에 들어간 건물들(cand)의 범위. 도넛을 누르면 이 범위로 확대 · 마우스를 올리면 옅은 네모 (2026-11-30) */
+		     , MIN(CASE WHEN t.cand = 1 THEN t.lng END) min_lng, MIN(CASE WHEN t.cand = 1 THEN t.lat END) min_lat
+		     , MAX(CASE WHEN t.cand = 1 THEN t.lng END) max_lng, MAX(CASE WHEN t.cand = 1 THEN t.lat END) max_lat
+		     , MAX(CASE WHEN t.cand = 1 THEN t.bld_id END) one_bld_id, MAX(CASE WHEN t.cand = 1 THEN t.bld_nm END) one_bld_nm
+		     , MAX(CASE WHEN t.cand = 1 THEN t.addr END) one_addr, MAX(CASE WHEN t.cand = 1 THEN t.use_nm END) one_use_nm
 		  FROM (
+			<!-- cand = 표시 대상 : 우선확인 후보 (한파 [현장확인만] 이면 그중 사용승인 연도 <= COLD_YEAR_MAX, ageExpr 와 같은 규칙) -->
+			SELECT s.*, <choose><when test="clusterAll">(s.score >= #{scaleBoundary}<if test="coldFilter"> AND (CASE WHEN s.useapr_day REGEXP '^[0-9]{4}([0-9]{2}([0-9]{2})?)?$'
+			          AND CAST(LEFT(s.useapr_day, 4) AS SIGNED) BETWEEN 1900 AND 2026
+			         THEN 2026 - CAST(LEFT(s.useapr_day, 4) AS SIGNED) END) >= #{coldAgeMin}</if>)</when><otherwise>1</otherwise></choose> cand FROM (
 			<include refid="mapper-building.scoredSelect"/>
 			   AND b.lat BETWEEN #{minLat} AND #{maxLat}
 			   AND b.lng BETWEEN #{minLng} AND #{maxLng}
+			) s
 		  ) t
 		 GROUP BY ix, iy
+		 HAVING SUM(t.cand) > 0
 	</select>
 
 	<!-- 확대 : bbox 안 건물 핀 (점수 높은 순 · 동점 순서, 최대 limit) -->
 	<select id="getMarkerList" parameterType="itgeo.to.AnalysisCriteriaTO" resultType="itgeo.to.BuildingMarkerTO">
-		SELECT t.bld_id, t.lat, t.lng, t.score, t.bld_nm, t.addr, t.use_nm, t.vuln_hh_cnt, t.checked
+		SELECT t.bld_id, t.lat, t.lng, t.score, t.bld_nm, t.addr, t.use_nm, t.vuln_hh_cnt, t.checked, t.visited
 		  FROM (
 			<include refid="mapper-building.scoredSelect"/>
 			   AND b.lat BETWEEN #{minLat} AND #{maxLat}
@@ -166,16 +292,17 @@
 		 LIMIT #{limit}
 	</select>
 
-	<!-- 현장 확인된 건물 (visit_history, 사용자 무관). 기간 = checkedMonths. 핀 모드에서 점수 기준 아래라 핀이 없는 건물만 파란 체크 점으로 (map-marker.js) -->
+	<!-- 로그인한 담당자가 기간(checkedMonths) 안에 방문한 건물. 핀 모드에서 점수 기준 아래라 핀이 없는 건물만 작은 점으로 (map-marker.js).
+	     visited = 1 (방문 이력 있음), checked = 현재 상태가 완료일 때만 1, checked_at = 가장 최근 방문일 (2026-11-25 : 사용자 무관 · 결과 무관이던 것을 정리) -->
 	<select id="getCheckedList" parameterType="itgeo.to.AnalysisCriteriaTO" resultType="itgeo.to.BuildingMarkerTO">
-		SELECT b.bld_id, b.lat, b.lng, b.bld_nm, b.addr, 0 score, 1 checked
-		     , DATE_FORMAT(MAX(vh.visited_at), '%Y-%m-%d') checked_at
-		  FROM visit_history vh
-		  JOIN building b ON b.bld_id = vh.bld_id
-		 WHERE #{checkedMonths} >= 0
-		   AND (#{checkedMonths} &lt;= 0 OR vh.visited_at >= DATE_SUB(NOW(), INTERVAL #{checkedMonths} MONTH))
+		SELECT b.bld_id, b.lat, b.lng, b.bld_nm, b.addr, 0 score
+		     , 1 visited
+		     , <include refid="mapper-building.checkedExists"/> checked
+		     , DATE_FORMAT(ch.last_visited_at, '%Y-%m-%d') checked_at
+		  FROM building b
+		  <include refid="mapper-building.checkedJoin"/>
+		 WHERE ch.bld_id IS NOT NULL
 		   <include refid="mapper-building.areaWhere"/>
-		 GROUP BY b.bld_id, b.lat, b.lng, b.bld_nm, b.addr
 	</select>
 
 	<!-- 결과 리스트 : 건수 -->
@@ -186,14 +313,27 @@
 			<include refid="mapper-building.bboxWhere"/>
 			<if test="q != null and q != ''">AND (b.addr LIKE CONCAT('%', #{q}, '%') OR b.bld_nm LIKE CONCAT('%', #{q}, '%'))</if>
 		  ) t
-		 <!-- 검색어(q)가 있으면 점수 기준을 무시하고 주소 · 건물명으로 찾는다 (15단계 C-9). 기준 미만은 화면이 "기준 미만" 으로 표시 -->
-		 <where><if test="q == null or q == ''">t.score >= #{scoreMin}</if></where>
+		 <!-- 검색어(q)가 있으면 점수 기준을 무시하고 주소 · 건물명으로 찾는다 (15단계 C-9). 기준 미만은 화면이 "기준 미만" 으로 표시.
+		      모델 B 는 기준점으로 자르지 않고 조건별 조회(filterWhereB, [우선확인 후보만 보기] 포함)로만 좁힌다 (지도 · 집계와 같은 건수) -->
+		 <where><if test="listByScore and (q == null or q == '')">t.score >= #{scoreMinRaw}</if></where>
+	</select>
+
+	<!-- 모델 B 결과 리스트 건수 (5차) : 조건 충족 전체(match_cnt)와 그중 우선확인 후보(cand_cnt)를 한 번에. MapService 가 filterCand 를 끄고 부른다.
+	     후보 = 계산 점수 >= 3개 구 전체 300번째(scaleBoundary) = filterWhereB 의 filterCand 와 같은 식 -->
+	<select id="getResultCountB" parameterType="itgeo.to.AnalysisCriteriaTO" resultType="map">
+		SELECT COUNT(*) match_cnt
+		     , <choose><when test="scaleBoundary != null">IFNULL(SUM(t.score >= #{scaleBoundary}), 0)</when><otherwise>COUNT(*)</otherwise></choose> cand_cnt
+		     <if test="scenCold and scaleBoundary != null">, IFNULL(SUM(t.cold_check = 'Y'), 0) cold_cnt, IFNULL(SUM(t.cold_check = 'U'), 0) cold_unknown_cnt</if>
+		  FROM (
+			<include refid="mapper-building.scoredSelect"/>
+			<include refid="mapper-building.bboxWhere"/>
+		  ) t
 	</select>
 
 	<!-- 결과 리스트 : 한 페이지 -->
 	<select id="getResultList" parameterType="itgeo.to.AnalysisCriteriaTO" resultType="itgeo.to.BuildingTO">
 		SELECT t.bld_id, t.sgg_cd, t.emd_nm, t.addr, t.bld_nm, t.use_nm, t.grnd_flr, t.ugrnd_flr, t.lat, t.lng
-		     , t.score, t.bld_age, t.vuln_hh_cnt, t.priority_sum
+		     , t.score, t.bld_age, t.vuln_hh_cnt, t.priority_sum, t.units<if test="modelB">, t.score_target</if><if test="scenCold and scaleBoundary != null">, t.useapr_day, t.cold_check</if>
 		     , t.pt_ugrnd, t.pt_gosiwon, t.pt_rooftop, t.pt_viol, t.pt_old, t.pt_flood, t.pt_low, t.pt_cheap
 		     , <include refid="mapper-building.factorText"/> factor_text
 		  FROM (
@@ -201,8 +341,9 @@
 			<include refid="mapper-building.bboxWhere"/>
 			<if test="q != null and q != ''">AND (b.addr LIKE CONCAT('%', #{q}, '%') OR b.bld_nm LIKE CONCAT('%', #{q}, '%'))</if>
 		  ) t
-		 <!-- 검색어(q)가 있으면 점수 기준을 무시하고 주소 · 건물명으로 찾는다 (15단계 C-9). 기준 미만은 화면이 "기준 미만" 으로 표시 -->
-		 <where><if test="q == null or q == ''">t.score >= #{scoreMin}</if></where>
+		 <!-- 검색어(q)가 있으면 점수 기준을 무시하고 주소 · 건물명으로 찾는다 (15단계 C-9). 기준 미만은 화면이 "기준 미만" 으로 표시.
+		      모델 B 는 기준점으로 자르지 않고 조건별 조회(filterWhereB, [우선확인 후보만 보기] 포함)로만 좁힌다 (지도 · 집계와 같은 건수) -->
+		 <where><if test="listByScore and (q == null or q == '')">t.score >= #{scoreMinRaw}</if></where>
 		 ORDER BY
 		 <choose>
 		 	<when test="sort == 'old'">t.bld_age DESC, t.score DESC, t.vuln_hh_cnt DESC, t.priority_sum DESC, t.bld_id</when>
@@ -218,6 +359,8 @@
 		     , <include refid="mapper-building.factorText"/> factor_text
 		     , (SELECT DATE_FORMAT(MAX(vh.visited_at), '%Y-%m-%d')
 		          FROM visit_history vh WHERE vh.bld_id = t.bld_id) checked_at
+		     /* 2026-11-25 : 내 기준 현재 상태 (NONE | DONE | REVISIT_DONE | ABSENT | REFUSED | HOLD). 상세 패널이 "확인 완료"와 "방문 이력"을 구분해 보여 준다 */
+		     , <include refid="mapper-status.outcome"><property name="owner" value="#{userId}"/><property name="bld" value="t.bld_id"/></include> visit_outcome
 		     , (SELECT COUNT(*) FROM vulnerability_factor f
 		          JOIN vulnerability_list l ON l.vulnerability_id = f.vulnerability_id
 		         WHERE f.bld_id = t.bld_id AND l.is_active = 1

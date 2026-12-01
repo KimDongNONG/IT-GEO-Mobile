@@ -65,6 +65,7 @@ window.Common = (function () {
    * 안내 · 확인 모달 (브라우저 기본 alert / confirm 대신. 모양 = common.css .dlg-*, 건물 상세의 모달과 같은 톤)
    *   Common.dialog({ title, html | text, okText, cancelText }) → jQuery promise. [확인] = resolve(true), 닫기 · 취소 · Esc · 바깥 클릭 = resolve(false)
    *   cancelText 를 null 로 주면 버튼 하나(확인)만
+   *   danger: true = [실행] 버튼에 .btn-danger (2026-11-29 다예 : 부정적인 버튼도 메인 파랑으로 통일 → 지금은 아무 곳도 쓰지 않고, --danger 도 파랑)
    */
   function dialog(opt) {
     opt = opt || {};
@@ -79,7 +80,7 @@ window.Common = (function () {
     if (opt.html != null) $body.html(opt.html); else $body.text(opt.text || '');
     var $foot = $('<div class="dlg-foot"></div>').appendTo($box);
     if (cancelText) $('<button type="button" class="btn btn-line btn-sm dlg-cancel"></button>').text(cancelText).appendTo($foot);
-    var $ok = $('<button type="button" class="btn btn-primary btn-sm dlg-ok"></button>').text(opt.okText || '확인').appendTo($foot);
+    var $ok = $('<button type="button" class="btn btn-sm dlg-ok"></button>').addClass(opt.danger ? 'btn-danger' : 'btn-primary').text(opt.okText || '확인').appendTo($foot);
 
     var prevFocus = document.activeElement;
     function close(v) {
@@ -99,6 +100,12 @@ window.Common = (function () {
     $bg.appendTo('body');
     setTimeout(function () { $bg.addClass('open'); $ok.trigger('focus'); }, 0);
     return dfd.promise();
+  }
+
+  /* 확인 창 안 대상 상자 (.dlg-info) + 한 줄 설명. 확인 창 4곳(보관함 빼기 · 리스트 삭제 · 편집 나가기 · 일정 빼기)이 같이 쓴다 */
+  function dlgTarget(title, sub, desc) {
+    return '<div class="dlg-info"><span class="t">' + esc(title) + '</span>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + '</div>'
+      + (desc ? '<p>' + esc(desc) + '</p>' : '');
   }
 
   /* "서울특별시 구로구 가리봉동 12-34" → "가리봉동 12-34" */
@@ -138,7 +145,7 @@ window.Common = (function () {
 
   /**
    * 패널 폭 끌어서 조절. 폭은 :root 의 CSS 변수로 관리하고 localStorage 에 기억한다.
-   *   Common.resizer({ handle: '#lpGrip', cssVar: '--lp-w', key: 'itgeo.lpW', min: 260, max: 480, def: 300, sign: 1 })
+   *   Common.resizer({ handle: '#lpGrip', cssVar: '--lp-w', key: 'itgeo.lpW2', min: 260, max: 480, def: 340, sign: 1 })
    *   sign = 1 : 오른쪽으로 끌면 넓어짐 (왼쪽 패널) / -1 : 왼쪽으로 끌면 넓어짐 (오른쪽 패널)
    */
   var SNAP_PX = 16;   // 기본 폭에 달라붙는 거리 (px)
@@ -201,5 +208,5 @@ window.Common = (function () {
   }
   $(function () { recent(); });
 
-  return { ctx: CTX, esc: esc, url: url, api: api, apiJson: apiJson, recent: recent, toast: toast, dialog: dialog, shortAddr: shortAddr, num: num, resizer: resizer, theme: theme };
+  return { ctx: CTX, esc: esc, url: url, api: api, apiJson: apiJson, recent: recent, toast: toast, dialog: dialog, dlgTarget: dlgTarget, shortAddr: shortAddr, num: num, resizer: resizer, theme: theme };
 })();

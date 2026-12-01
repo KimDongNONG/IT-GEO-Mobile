@@ -69,7 +69,7 @@ public final class ReportHtml {
 			h.append("</tr>");
 		}
 		h.append("</tbody></table>");
-		h.append("<p class=\"rp-foot\">이 보고서의 본문(1 ~ 5)은 현장조사이력을 바탕으로 AI 가 정리한 초안입니다. 담당자가 사실관계를 확인한 뒤 사용해 주세요.</p>");
+		h.append("<p class=\"rp-foot\">이 보고서의 본문(1 ~ " + rp.getSections().size() + ")은 현장조사이력을 바탕으로 AI 가 정리한 초안입니다. 담당자가 사실관계를 확인한 뒤 사용해 주세요.</p>");
 	}
 
 	/** HTML · XML 이스케이프 (XHTML 에 못 쓰는 제어문자도 뺀다) */

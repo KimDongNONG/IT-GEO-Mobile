@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -55,6 +56,8 @@ import itgeo.to.ScheduleItemTO;
  *  POST api/mobile/record.do       bldId, result, chk_<요인키>=Y|N|?, score_<항목키>=1~5, resident, supports[], content → recordId
  *  POST api/mobile/photo/upload.do JSON {recordId, label, data(base64 data URL)} → photoId
  *  GET  api/mobile/photo.do        photoId                → 사진 파일 (웹 05 타임라인도 이 주소로 보여 줌)
+ *  POST api/mobile/voice/upload.do multipart recordId, uploadId, audio, lang(기본 auto) → 비동기 202 QUEUED (동기 설정이면 200 SAVED)
+ *  GET  api/mobile/voice/status.do recordId              → 녹음 상태 NONE / QUEUED / PROCESSING / DONE / FAILED
  *  GET  api/mobile/schedule.do    start, end (yyyy-MM-dd, end 미포함) → 달력에 넣은 리스트를 건물까지 펼친 줄 (확인 탭 월간 달력)
  *  GET  api/mobile/schedule/day.do date (yyyy-MM-dd)   → 하루 일정 + 건물 취약점 · 가구 취약점 (홈 주간 일정)
  *  GET  api/mobile/config.do                              → 네이버 지도 키 · 점수 항목 · 지원 목록 · 요인 라벨
@@ -183,7 +186,8 @@ public class MobileRESTController {
 
 	/**
 	 * 웹 archivecheck.do 와 같은 저장 (visit_history + survey_record) + 앱 상세 (survey_record_detail) → recordId.
-	 * 사전 탐지 요인은 chk_<요인키>=Y|N|?, 항목 점수는 score_<항목키>=1~5, 거주자 상태 resident, 필요한 지원 supports[], 녹취록 transcript(선택).
+	 * 사전 탐지 요인은 chk_<요인키>=Y|N|?, 항목 점수는 score_<항목키>=1~5, 거주자 상태 resident, 필요한 지원 supports[].
+	 * 녹취록은 여기서 받지 않는다 (앱 자체 음성 인식 제거) → 녹음 파일을 voice/upload.do 로.
 	 * 사진은 저장 뒤 받은 recordId 로 photo/upload.do 에 한 장씩 보낸다.
 	 */
 	@PostMapping(value = "api/mobile/record.do", produces = JSON)
@@ -194,7 +198,6 @@ public class MobileRESTController {
 			@RequestParam(value = "added", required = false) List<String> added,
 			@RequestParam(value = "resident", required = false) String resident,
 			@RequestParam(value = "supports", required = false) List<String> supports,
-			@RequestParam(value = "transcript", required = false) String transcript,
 			@RequestParam Map<String, String> all, HttpSession session) {
 		MemberTO m = member(session);
 		archiveService.assertMyGu(m, bldId);
@@ -206,7 +209,7 @@ public class MobileRESTController {
 				try { scores.put(e.getKey().substring(6), Integer.parseInt(e.getValue())); } catch (NumberFormatException ignore) { /* 건너뜀 */ }
 			}
 		}
-		long recordId = mobileService.saveRecord(m.getUserId(), bldId, result, checks, added, content, scoreAdj, resident, scores, supports, transcript);   // 리스트에 없음 · 값 이상 → 400
+		long recordId = mobileService.saveRecord(m.getUserId(), bldId, result, checks, added, content, scoreAdj, resident, scores, supports);   // 리스트에 없음 · 값 이상 → 400
 		Map<String, Object> out = msg(true, "현장 확인 결과를 저장했습니다.");
 		out.put("recordId", recordId);
 		return out;
@@ -236,6 +239,38 @@ public class MobileRESTController {
 				.contentType(type == null ? MediaType.IMAGE_JPEG : MediaType.parseMediaType(type))
 				.cacheControl(CacheControl.maxAge(Duration.ofDays(7)).cachePrivate())
 				.body(new FileSystemResource(f));
+	}
+
+	// ---------- [녹음 STT] ----------
+
+	/**
+	 * 녹음 파일 1개 → Whisper → survey_record_detail.transcript. 기록 1건 = 녹음 1개.
+	 * multipart : recordId(record.do 가 준 값), uploadId(녹음마다 앱이 만든 id, 8~64자 영문 · 숫자 · - _), audio(파일, 25MB),
+	 *             lang(auto 기본 | ko en zh vi ja ru th)
+	 * 응답 {ok, code, msg, uploadId, transcript, lang}. 실패는 VoiceException → {ok:false, code, retryable, msg}
+	 */
+	@PostMapping(value = "api/mobile/voice/upload.do", produces = JSON)
+	public ResponseEntity<Map<String, Object>> voiceUpload(@RequestParam(value = "recordId", required = false) String recordId,
+			@RequestParam(value = "uploadId", required = false) String uploadId,
+			@RequestParam(value = "lang", required = false) String lang,
+			@RequestParam(value = "audio", required = false) MultipartFile audio,
+			HttpSession session) {
+		MemberTO m = member(session);
+		Map<String, Object> out = mobileService.uploadVoice(m.getUserId(), recordIdOf(recordId), uploadId, lang, audio);
+		return ResponseEntity.status("QUEUED".equals(out.get("code")) ? HttpStatus.ACCEPTED : HttpStatus.OK).body(out);
+	}
+
+	@GetMapping(value = "api/mobile/voice/status.do", produces = JSON)
+	public Map<String, Object> voiceStatus(@RequestParam(value = "recordId", required = false) String recordId, HttpSession session) {
+		return mobileService.voiceStatus(member(session).getUserId(), recordIdOf(recordId));
+	}
+
+	private static long recordIdOf(String v) {
+		try {
+			return Long.parseLong(v == null ? "" : v.trim());
+		} catch (NumberFormatException e) {
+			throw new itgeo.common.VoiceException(400, "BAD_REQUEST", false, "기록 번호(recordId)가 없습니다.");
+		}
 	}
 
 	/** 앱이 웹과 같은 지도 키 · 선택 값을 쓰도록 */

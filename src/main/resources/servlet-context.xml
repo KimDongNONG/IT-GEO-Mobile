@@ -44,6 +44,9 @@
   <!-- @Value("${app.xxx}") 는 컨텍스트마다 따로 풀린다. Controller 가 이 컨텍스트에 있으므로 여기에도 둔다 -->
   <context:property-placeholder location="classpath:app.properties" file-encoding="UTF-8"/>
 
+  <!-- [녹음 STT] multipart 받기. Servlet 표준(web.xml multipart-config) 사용 → 라이브러리 추가 없음 -->
+  <beans:bean id="multipartResolver" class="org.springframework.web.multipart.support.StandardServletMultipartResolver"/>
+
   <context:component-scan base-package="itgeo" />
   <aop:aspectj-autoproxy></aop:aspectj-autoproxy>
   <!-- @Transactional (FieldService.saveField · addItems). transactionManager 는 root-context -->

@@ -28,8 +28,12 @@ public class ScheduleItemTO {
 	private String result;        // 그날 기록의 결과 MET / ABSENT / REFUSED / OTHER
 	private String supports;      // 그날 기록의 필요한 지원 (쉼표 구분, 앱 기록만)
 	private String prevResult;    // 그날 이전 이 건물의 마지막 방문 결과 (재방문 판단)
+	private String outcome;       // 그날 기록의 판정 코드 DONE / ABSENT / REFUSED / HOLD (공통 규칙. 기록 없으면 null)
+	private String prevOutcome;   // 그날 이전 마지막 방문의 판정 코드
 	
 	// 하루 조회(api/mobile/schedule/day.do)에서만 채운다
 	private List<String> bldFactors;   // 건물 취약점
 	private List<String> hhVulns;      // 가구 취약점
+	// 저장 점수의 산식 : "b" = 점수 모델 B 환산 점수로 저장 (보관함 리스트 criteria JSON 의 model). null = 산식 정보 없이 저장된 기존 점수
+	private String scoreModel;
 }
