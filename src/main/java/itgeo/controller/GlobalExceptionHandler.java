@@ -10,10 +10,13 @@ import org.springframework.web.servlet.FlashMap;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.support.RequestContextUtils;
 import org.springframework.web.servlet.view.json.MappingJackson2JsonView;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 import jakarta.servlet.http.HttpServletRequest;
 import itgeo.common.BadRequestException;
 import itgeo.common.ForbiddenException;
+import itgeo.common.VoiceException;
 
 /**
  * 500 화면 대신 한 곳에서 (15단계 D-13).
@@ -34,6 +37,34 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler({ BadRequestException.class, IllegalArgumentException.class, IllegalStateException.class })
 	public ModelAndView badRequest(RuntimeException e, HttpServletRequest req) {
 		return handle(req, HttpStatus.BAD_REQUEST, e.getMessage() == null ? "요청값을 확인해 주세요." : e.getMessage());
+	}
+
+	/** [녹음 STT] 업로드 · 변환 실패 : code · retryable 을 같이 (앱이 재전송 여부를 정함) */
+	@ExceptionHandler(VoiceException.class)
+	public ModelAndView voice(VoiceException e, HttpServletRequest req) {
+		ModelAndView mv = handle(req, HttpStatus.valueOf(e.getStatus()), e.getMessage());
+		mv.addObject("code", e.getCode());
+		mv.addObject("retryable", e.isRetryable());
+		return mv;
+	}
+
+	/** web.xml multipart-config 크기를 넘은 업로드 (컨트롤러 전에 걸림) */
+	@ExceptionHandler(MaxUploadSizeExceededException.class)
+	public ModelAndView tooLarge(MaxUploadSizeExceededException e, HttpServletRequest req) {
+		ModelAndView mv = handle(req, HttpStatus.PAYLOAD_TOO_LARGE, "파일은 25MB 까지 올릴 수 있습니다.");
+		mv.addObject("code", "TOO_LARGE");
+		mv.addObject("retryable", false);
+		return mv;
+	}
+
+	/** multipart 본문이 깨진 경우 (전송 중 끊김 등) */
+	@ExceptionHandler(MultipartException.class)
+	public ModelAndView badMultipart(MultipartException e, HttpServletRequest req) {
+		log.warn("multipart error at {} : {}", req.getRequestURI(), e.getMessage());
+		ModelAndView mv = handle(req, HttpStatus.BAD_REQUEST, "파일을 받지 못했습니다. 다시 보내 주세요.");
+		mv.addObject("code", "BAD_REQUEST");
+		mv.addObject("retryable", true);
+		return mv;
 	}
 
 	@ExceptionHandler(DataAccessException.class)

@@ -66,9 +66,17 @@ $(function () {
   /* 보관함에서 빼기 : 선택한 행 전체 [보관함에서 빼기] 또는 행마다 [저장 ▾] 메뉴 맨 아래 */
   function deleteRows(ids) {
     if (!ids.length) return;
-    if (!confirm(ids.length + '건을 보관함에서 뺄까요?\n현장확인 리스트에 담긴 건물은 빠지지 않고 남습니다.')) return;
-    $('#delIds').html(ids.map(function (id) { return '<input type="hidden" name="factorIds" value="' + id + '">'; }).join(''));
-    $('#deleteForm').trigger('submit');
+    var first = $.trim($('#archiveTbl tr[data-factor="' + ids[0] + '"] .name').first().text()) || '선택한 건물';
+    Common.dialog({
+      title: '보관함에서 뺄까요?',
+      html: Common.dlgTarget(ids.length > 1 ? first + ' 외 ' + (ids.length - 1) + '건' : first, '선택한 건물 ' + ids.length + '건',
+        '방문 리스트에 담긴 건물은 빠지지 않고 남습니다.'),
+      okText: ids.length + '건 빼기'
+    }).done(function (ok) {
+      if (!ok) return;
+      $('#delIds').html(ids.map(function (id) { return '<input type="hidden" name="factorIds" value="' + id + '">'; }).join(''));
+      $('#deleteForm').trigger('submit');
+    });
   }
   $('#btnDelete').on('click', function () { deleteRows($('.rowChk:checked').map(function () { return this.value; }).get()); });
   $(document).on('click', '.row-del', function () { deleteRows([String($(this).data('factor'))]); });
@@ -78,4 +86,28 @@ $(function () {
     if ($(e.target).closest('input, label, button, .dd, a').length) return;   // 체크 칸(label) 클릭은 선택만
     location.href = Common.url('archivedetail.do?bldId=' + encodeURIComponent(String($(this).data('id'))));
   });
+
+  /* 한 페이지 줄 수 = 화면 높이에 맞춤 (2026-11-29, revision112721 2-10) : 표와 페이지 번호가 스크롤 없이 한 화면에.
+     표 윗줄 위치 · 한 줄 높이로 들어갈 줄 수(5~30)를 구해 size 로 보낸다. 서버(ArchiveService)도 5~30 으로 자른다.
+     지금 받은 size 와 다르면 그 size 로 1페이지를 다시 받는다 (처음 들어올 때 · 창 크기가 달라졌을 때 한 번). 탭 · 페이지 링크는 filterQs 로 size 를 이어 받는다 */
+  (function fitRows() {
+    var $t = $('#archiveTbl'), $rows = $t.find('tbody tr[data-id]');
+    if (!$rows.length) return;
+    var MIN = 5, MAX = 30, PAGER = 32 + 16;                              // 페이지 번호 줄(높이 + 위 여백)
+    var BOTTOM = (parseFloat($('.arc-page').css('padding-bottom')) || 20) + 4;   // 페이지 아래 여백 (+ 테두리 여유)
+    /* 2026-12-01 : 첫 줄 높이를 재지 않고 고정값(pages.css #archiveTbl tr height 와 같은 값)으로 계산.
+       줄마다 59 · 60px 로 달라 페이지마다 줄 수가 바뀌고 → 1페이지로 다시 받아 페이지 번호가 안 넘어가던 문제 */
+    var ROW_H = 60;
+    var top = $t.find('tbody')[0].getBoundingClientRect().top + window.scrollY;
+    var n = Math.max(MIN, Math.min(MAX, Math.floor((window.innerHeight - top - PAGER - BOTTOM) / ROW_H)));
+    $('<input type="hidden" name="size">').val(n).appendTo('#filterForm');   // 필터 · 정렬로 다시 조회해도 같은 줄 수
+    var cur = Number($t.data('size')) || 0, total = Number($t.data('total')) || 0, page = Number($t.data('page')) || 1;
+    if (n === cur || (total <= cur && total <= n)) return;               // 이미 맞음 · 한 페이지에 다 들어감
+    var u = new URL(location.href);
+    u.searchParams.set('size', n);
+    /* 창 높이가 바뀌어 줄 수만 달라졌으면 보던 첫 줄이 들어 있는 페이지로 (1페이지로 돌아가지 않게) */
+    var keep = Math.floor((page - 1) * cur / n) + 1;
+    if (keep > 1) u.searchParams.set('page', keep); else u.searchParams.delete('page');
+    location.replace(u.toString());
+  })();
 });

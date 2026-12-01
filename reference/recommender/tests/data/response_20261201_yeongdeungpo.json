@@ -1,0 +1,181 @@
+{
+  "request_id": "SIM-FINAL_SIM_YDP",
+  "target_date": "2026-12-01",
+  "algorithm": {
+    "name": "scikit-learn K-means 공간 군집화 + 방문 이력을 활용한 규칙 기반 우선순위 선정",
+    "kmeans": {
+      "library": "scikit-learn",
+      "init": "k-means++",
+      "n_init": 10,
+      "max_iter": 300,
+      "random_state": 202611,
+      "cluster_count_rule": "후보 수 ÷ 5 올림",
+      "input": "위경도를 미터 좌표로 바꾼 값 (좌표만 사용)"
+    },
+    "rules": {
+      "radius_m": 1000.0,
+      "high_score": 90,
+      "priority": "재방문할 때가 됨 → 부재 이력 → 저장 점수 → 계산 점수 → bld_id"
+    },
+    "versions": {
+      "python": "3.13.18",
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.3"
+    }
+  },
+  "candidate_count": 24,
+  "visit_count": 5,
+  "clustering": {
+    "cluster_count": 5,
+    "inertia_m2": 2671527.1,
+    "iterations": 2,
+    "clusters": [
+      {
+        "cluster_id": 1,
+        "size": 11,
+        "center_lat": 37.520112,
+        "center_lng": 126.904311,
+        "bld_ids": [
+          "1930191817594461867600000000",
+          "1935191710354465080100000000",
+          "1948191049294465822600000000",
+          "1956191409024466878000000000",
+          "1958191151734465155800000000",
+          "1961191711654461743700000000",
+          "1962191120654465214400000000",
+          "1963191484864462763200000000",
+          "1964191166974465197300000000",
+          "1968191968834463282900000000",
+          "1971191591484464895700000000"
+        ]
+      },
+      {
+        "cluster_id": 2,
+        "size": 1,
+        "center_lat": 37.501098,
+        "center_lng": 126.918723,
+        "bld_ids": [
+          "1949192743364443239900000000"
+        ]
+      },
+      {
+        "cluster_id": 3,
+        "size": 5,
+        "center_lat": 37.513426,
+        "center_lng": 126.916436,
+        "bld_ids": [
+          "1960192903004456989500000000",
+          "1961192081084455835000000000",
+          "1963192199124458666600000000",
+          "1963192705144455212900000000",
+          "1963192823714457916100000000"
+        ]
+      },
+      {
+        "cluster_id": 4,
+        "size": 1,
+        "center_lat": 37.533865,
+        "center_lng": 126.903062,
+        "bld_ids": [
+          "1964191362384479620600000000"
+        ]
+      },
+      {
+        "cluster_id": 5,
+        "size": 6,
+        "center_lat": 37.491409,
+        "center_lng": 126.903943,
+        "bld_ids": [
+          "1968191628414431680900000000",
+          "1969191468324432122000000000",
+          "1970191565664430116200000000",
+          "1972191604444437525600000000",
+          "1974191493184431551500000000",
+          "1981190852174431990900000000"
+        ]
+      }
+    ]
+  },
+  "recommendations": [
+    {
+      "visit_order": 1,
+      "bld_id": "1981190852174431990900000000",
+      "lat": 37.4909462,
+      "lng": 126.8973495,
+      "cluster_id": 5,
+      "priority_rank": 3,
+      "saved_score": 80,
+      "absent_count": 1,
+      "revisit_due": false,
+      "pick_step": "C2 반경 안 우선",
+      "reason": "1순위에서 직선 0.78km, 부재 1회, 저장 점수 80점",
+      "straight_km_from_previous": 3.944
+    },
+    {
+      "visit_order": 2,
+      "bld_id": "1969191468324432122000000000",
+      "lat": 37.4910703,
+      "lng": 126.9043165,
+      "cluster_id": 5,
+      "priority_rank": 15,
+      "saved_score": 82,
+      "absent_count": 0,
+      "revisit_due": false,
+      "pick_step": "C3 같은 군집",
+      "reason": "1순위와 같은 군집(5번), 우선순위 15위, 직선 0.17km",
+      "straight_km_from_previous": 0.615
+    },
+    {
+      "visit_order": 3,
+      "bld_id": "1974191493184431551500000000",
+      "lat": 37.4905565,
+      "lng": 126.9045982,
+      "cluster_id": 5,
+      "priority_rank": 2,
+      "saved_score": 83,
+      "absent_count": 1,
+      "revisit_due": false,
+      "pick_step": "C2 반경 안 우선",
+      "reason": "1순위에서 직선 0.14km, 부재 1회, 저장 점수 83점",
+      "straight_km_from_previous": 0.062
+    },
+    {
+      "visit_order": 4,
+      "bld_id": "1968191628414431680900000000",
+      "lat": 37.4906744,
+      "lng": 126.9061273,
+      "cluster_id": 5,
+      "priority_rank": 1,
+      "saved_score": 85,
+      "absent_count": 1,
+      "revisit_due": true,
+      "pick_step": "C1 1순위 고정",
+      "reason": "우선순위 1위 (재방문할 때가 됨, 부재 1회, 저장 점수 85점)",
+      "straight_km_from_previous": 0.136
+    },
+    {
+      "visit_order": 5,
+      "bld_id": "1970191565664430116200000000",
+      "lat": 37.489264,
+      "lng": 126.9054195,
+      "cluster_id": 5,
+      "priority_rank": 17,
+      "saved_score": 81,
+      "absent_count": 0,
+      "revisit_due": false,
+      "pick_step": "C3 같은 군집",
+      "reason": "1순위와 같은 군집(5번), 우선순위 17위, 직선 0.17km",
+      "straight_km_from_previous": 0.169
+    }
+  ],
+  "route": {
+    "start_point": {
+      "name": "영등포구청",
+      "lat": 37.5264,
+      "lng": 126.8962
+    },
+    "straight_km_total": 4.925,
+    "distance_basis": "위경도 직선거리 (도로 거리·이동시간 아님)"
+  },
+  "warnings": []
+}

@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="mapper-status">
+
+	<!-- ================================================================
+	     현장 확인 상태를 정하는 공통 규칙 (2026-11-25)
+
+	     예전에는 "조사 기록(survey_record)이 있으면 완료" 였다. 그래서 부재 · 거부로 끝난 방문도 완료로 셌다.
+	     지금은 방문 결과(visit_history.result)를 보고 정한다. 상태는 DB 에 저장하지 않고 조회할 때마다 계산한다.
+
+	     [규칙 1] 방문 1건의 판정 (judgeVisit)
+	         MET     면담   → DONE     확인 완료
+	         ABSENT  부재   → ABSENT   부재 (재방문 필요)
+	         REFUSED 거부   → REFUSED  방문 거부
+	         OTHER   기타   → HOLD     조사 보류
+	       "어떤 방문 결과를 완료로 칠지"는 이 한 곳에만 적는다. 기준을 바꾸려면 여기만 고친다.
+
+	     [규칙 2] 건물의 현재 상태 (outcome)
+	         대상 기록 = 그 사용자의 현장확인 리스트에 달린, 그 건물의 조사 기록 전부 (리스트가 여러 개여도 합쳐서 본다)
+	         그중 방문 일시가 가장 늦은 방문 1건을 [규칙 1]로 판정한 값이 현재 상태다.
+	           - 기록이 없으면 NONE
+	           - 가장 최근 방문이 완료이고 그 전에 완료가 아닌 방문(부재 · 거부 · 보류)이 있었으면 REVISIT_DONE (재방문 완료)
+	         예) 11/4 부재 → 11/8 면담 : REVISIT_DONE (완료로 센다)
+	             11/4 면담 → 11/8 부재 : ABSENT       (완료로 세지 않는다)
+
+	     화면에 쓰는 글자는 itgeo.common.VisitOutcome 에 있다.
+
+	     쓰는 법 : include 할 때 property 로 "누구의 어느 건물인지"를 알려 준다.
+	         owner = 리스트 주인 user_id 를 가리키는 식   예) #{userId}   s.user_id
+	         bld   = 건물 ID 를 가리키는 식              예) f.bld_id    #{bldId}
+	         until = 기록 범위를 더 좁히는 조건 (AND 로 시작). 좁힐 게 없으면 outcome · hasRecord 를 쓰면 된다
+
+	       <include refid="mapper-status.outcome">
+	           <property name="owner" value="#{userId}"/>
+	           <property name="bld"   value="f.bld_id"/>
+	       </include>
+
+	     이 파일 안에서 쓰는 테이블 별칭은 바깥 쿼리와 겹치지 않게 전부 st_ 로 시작한다.
+	     ================================================================ -->
+
+	<!-- [규칙 1] 방문 1건의 결과 → 판정 코드. ${result} = visit_history.result 를 가리키는 식. 방문이 없어 NULL 이면 판정도 NULL -->
+	<sql id="judgeVisit">(CASE ${result}
+		WHEN 'MET'     THEN 'DONE'
+		WHEN 'ABSENT'  THEN 'ABSENT'
+		WHEN 'REFUSED' THEN 'REFUSED'
+		WHEN 'OTHER'   THEN 'HOLD' END)</sql>
+
+	<!-- 완료로 세는 건물 상태 코드. 탭 숫자 · 완료 건수는 전부 "outcome IN (이 목록)" 으로 센다 -->
+	<sql id="doneOutcomes">('DONE', 'REVISIT_DONE')</sql>
+
+	<!-- 대상 기록 : owner 의 리스트에 달린 bld 건물의 조사 기록 (+ 방문).
+	     방문 결과가 비어 있는(NULL) 옛 기록은 '기타'로 본다 (결과를 모르는 방문을 완료로 세지 않기 위해) -->
+	<sql id="recordsOfBuilding">
+		  FROM survey_record st_r
+		  JOIN visit_history st_v ON st_v.visit_id  = st_r.visit_id
+		  JOIN survey_plan   st_p ON st_p.plan_id   = st_r.plan_id
+		  JOIN survey_list   st_l ON st_l.survey_id = st_p.survey_id
+		 WHERE st_l.user_id = ${owner}
+		   AND st_v.bld_id  = ${bld}
+		   ${until}
+	</sql>
+
+	<!-- 가장 최근 방문 1건의 판정 (기록이 없으면 NULL) -->
+	<sql id="lastVisitJudge">
+		(SELECT <include refid="mapper-status.judgeVisit"><property name="result" value="IFNULL(st_v.result, 'OTHER')"/></include>
+		 <include refid="mapper-status.recordsOfBuilding"/>
+		  ORDER BY st_v.visited_at DESC, st_v.visit_id DESC
+		  LIMIT 1)
+	</sql>
+
+	<!-- 완료가 아닌 방문이 한 번이라도 있었는지 -->
+	<sql id="hadFailedVisit">
+		EXISTS (SELECT 1
+		 <include refid="mapper-status.recordsOfBuilding"/>
+		   AND <include refid="mapper-status.judgeVisit"><property name="result" value="IFNULL(st_v.result, 'OTHER')"/></include> &lt;&gt; 'DONE')
+	</sql>
+
+	<!-- [규칙 2] 건물의 현재 상태 코드 : NONE | DONE | REVISIT_DONE | ABSENT | REFUSED | HOLD  (owner, bld, until 필요) -->
+	<sql id="outcomeWithin">
+		(CASE <include refid="mapper-status.lastVisitJudge"/>
+		      WHEN 'DONE'    THEN IF(<include refid="mapper-status.hadFailedVisit"/>, 'REVISIT_DONE', 'DONE')
+		      WHEN 'ABSENT'  THEN 'ABSENT'
+		      WHEN 'REFUSED' THEN 'REFUSED'
+		      WHEN 'HOLD'    THEN 'HOLD'
+		      ELSE 'NONE' END)
+	</sql>
+
+	<!-- 조사 기록이 한 건이라도 있는지 (owner, bld, until 필요) -->
+	<sql id="hasRecordWithin">
+		EXISTS (SELECT 1 <include refid="mapper-status.recordsOfBuilding"/>)
+	</sql>
+
+	<!-- 범위를 좁히지 않는 보통 경우 (owner, bld 만 주면 된다) -->
+	<sql id="outcome">
+		<include refid="mapper-status.outcomeWithin"><property name="until" value=""/></include>
+	</sql>
+	<sql id="hasRecord">
+		<include refid="mapper-status.hasRecordWithin"><property name="until" value=""/></include>
+	</sql>
+
+	<!-- 05 건물 확인 이력 상단 배지 : 내 리스트 기준으로 본 이 건물의 현재 상태 (userId, bldId) -->
+	<select id="getOutcomeByBld" resultType="string">
+		SELECT <include refid="mapper-status.outcome">
+		           <property name="owner" value="#{userId}"/>
+		           <property name="bld"   value="#{bldId}"/>
+		       </include>
+	</select>
+
+</mapper>

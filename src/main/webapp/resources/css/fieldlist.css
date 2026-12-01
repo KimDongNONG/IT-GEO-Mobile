@@ -2,33 +2,50 @@
    예전 현장 확인 상세(fielddetail)를 합친 화면 : 왼쪽 리스트 카드 | 오른쪽 큰 지도 + 경로 · 소요시간 카드.
    지도 · 경로 카드 모양(.fd-map .route-card .route-modes .route-stats .num-pin .start-pin)은 pages.css 것을 그대로 쓴다. ===== */
 
+/* 페이지 : 헤더 아래 남은 높이에 딱 맞춤 (세로 flex). 제목 · 탭 줄은 내용만큼, .fx-split 이 나머지 높이를 다 쓴다.
+   창이 너무 낮으면(min-height 아래) 줄이지 않고 그때만 페이지가 스크롤된다 */
+.fx-page { display: flex; flex-direction: column; height: calc(100vh - var(--header-h)); min-height: 600px; padding-bottom: 24px; }
+.fx-page > * { flex: none; }
+
 /* 상태 색 : 조사 전 초록 · 조사 중 주황 · 확인 완료 파랑 (업무 캘린더와 같은 색) */
 .fx-split .st-todo  { --st: #3fb950; }
 .fx-split .st-doing { --st: #f0a63a; }
 .fx-split .st-done  { --st: #4a8fe0; }
 
-/* 본문 : 리스트 | 지도 */
-.fx-split { display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 1100px) { .fx-split { grid-template-columns: 1fr; } }
+/* 본문 : 리스트 | 가운데 버튼 | 지도. 두 가지 화면 (가운데 동그라미 버튼으로 바꿈)
+   .list-wide (기본) = 넓은 리스트 + 작은 지도(약도) + 지도 아래 경로 카드
+   .map-wide         = 좁은 리스트 + 큰 지도 + 지도 위에 뜬 경로 카드 */
+/* 움직임 : 칸 너비 · 지도 높이 · 버튼 위치가 같은 속도로 (.42초, 처음 빠르고 끝에 천천히).
+   칸 너비는 fieldlist.jsp applyCols 가 px 로 넣어 준다 (fr ↔ px 는 중간값이 없어 끊긴다). 아래 fr 값은 JS 가 돌기 전 · 좁은 화면용
+   높이 : 한 줄짜리 grid 가 남은 높이를 다 쓰고 세 칸이 그 높이로 늘어난다.
+   --fx-rc-h = 경로 카드 높이 + 간격 (리스트 크게에서 지도 아래 자리). fieldlist.jsp measureRc 가 재서 넣어 주고, 아래 값은 JS 가 돌기 전 기본값 */
+.fx-split { --fx-rc-h: 236px; --fx-ease: cubic-bezier(.4, 0, .2, 1); --fx-dur: .42s;
+  display: grid; grid-template-columns: minmax(0, 1fr) 56px 520px; grid-template-rows: minmax(0, 1fr); gap: 12px; align-items: stretch;
+  transition: grid-template-columns var(--fx-dur) var(--fx-ease); }
+.fx-page .fx-split { flex: 1 1 0; min-height: 0; }
+.fx-split.fx-noanim, .fx-split.fx-noanim * { transition: none !important; }
+.fx-split.map-wide { grid-template-columns: 440px 56px minmax(0, 1fr); }
 
-/* ---------- 왼쪽 : 리스트 ---------- */
-.fx-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.fx-box { background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.fx-box-head { padding: 16px 18px 13px; border-bottom: 1px solid var(--line-soft); }
+/* ---------- 왼쪽 : 리스트 (제목 줄 · 카드 목록 · [+] 상자. 카드 목록만 칸 안에서 스크롤) ---------- */
+.fx-side { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.fx-box-head { flex: none; padding: 2px 2px 0; }
 .fx-box-head h3 { margin: 0; font-size: 16px; }
 .fx-box-head .fx-cnt { margin-left: 4px; font-size: 14px; color: var(--primary); }
 .fx-box-head small { display: block; margin-top: 4px; font-size: 12px; color: var(--text-2); line-height: 1.5; }
+.fx-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
 
-.fx-card { border-bottom: 1px solid var(--line-soft); }
-.fx-card:last-child { border-bottom: 0; }
+/* 카드 하나 = 떨어진 상자 하나 (사이 10px) + 왼쪽 상태 색 띠 4px. 마우스 올리면 · 펼치면 메인 컬러 테두리.
+   --st 는 카드에 붙은 st-todo · st-doing · st-done 에서 온다 (위 상태 색) */
+.fx-card { position: relative; flex: none; background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: border-color .15s ease; }
+.fx-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--st); }
+.fx-card:hover, .fx-card.open { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }   /* 시안 A안 : 파란 테두리 2px (border 1 + 안쪽 1) */
 
 /* 카드 머리 : 점 · 이름/건물 수 · 상태 · ⌄  (flex 라 칸이 하나 빠져도 줄이 깨지지 않는다) */
-.fx-row { display: flex; align-items: center; gap: 10px; padding: 13px 16px; cursor: pointer; }
-.fx-row:hover, .fx-card.open .fx-row { background: var(--bg-card); }
-.fx-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--st); }
+/* 시안 A안 (reference/docs/현장확인리스트_카드구분_시안.png, 2026-11-30) : 점 없음 · 왼쪽 상태 띠 · 이름 크게 · 위아래 여유 */
+.fx-row { display: flex; align-items: center; gap: 12px; padding: 17px 18px 17px 24px; cursor: pointer; }
 .fx-row .tx { flex: 1 1 auto; min-width: 0; }
-.fx-row .tx b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fx-row .tx small { display: block; margin-top: 2px; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-row .tx b { display: block; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-row .tx small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-badge { flex: none; font-size: 11px; padding: 3px 8px; border-radius: 3px; color: var(--st); background: color-mix(in srgb, var(--st) 16%, transparent); white-space: nowrap; }
 
 /* 펼침 화살표 ⌄ / ^ */
@@ -49,25 +66,70 @@
 .fx-item .ti a:hover { color: var(--primary); text-decoration: underline; }
 .fx-item .ti .addr, .fx-item .ti .leg { display: block; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fx-item .ti .leg { color: var(--text-3, #888); }
+/* 구분 · 취약 요인 · 취약 가구 : 리스트 크게 에서만 (지도 크게 에서는 칸이 좁아 숨김) */
+.fx-item .bd { flex: none; width: 76px; max-width: 76px; text-align: center; overflow: hidden; }
+.fx-item .bd .badge { padding: 2px 10px; white-space: nowrap; color: var(--text); }
+.fx-item .fac { flex: 1 1 auto; min-width: 0; max-width: 640px; font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fx-item .bd, .fx-item .fac { transition: max-width var(--fx-dur) var(--fx-ease), opacity .14s ease, margin var(--fx-dur) var(--fx-ease); }
+.fx-item .fac small { font-size: 12px; color: var(--text-3, #888); }
+.fx-split .fx-item .ti { flex: 1 1 360px; transition: flex-grow var(--fx-dur) var(--fx-ease); }
+.fx-split.list-wide .fx-item .ti { flex-grow: 0; }
+/* 지도 크게 : 사라지는 칸은 폭을 0 으로 줄이며 흐려진다 (display:none 이면 뚝 끊김). margin -10px = flex gap 상쇄 */
+.fx-split.map-wide .fx-item .bd, .fx-split.map-wide .fx-item .fac { max-width: 0; opacity: 0; margin-left: -10px; }
+.fx-split.fx-anim .fx-item .bd, .fx-split.fx-anim .fx-item .fac { opacity: 0; }
 .fx-item .sc { flex: none; text-align: right; }
-.fx-item .sc b { display: block; font-size: 17px; font-weight: 700; color: #f05252; line-height: 1.1; }
+.fx-item .sc b { display: block; font-size: 17px; font-weight: 700; color: var(--primary);   /* 2026-11-29 빨간색 안 씀 (예전 #f05252) */ line-height: 1.1; }
 .fx-item .sc small { font-size: 11px; color: var(--text-3, #888); }
 .fx-item .ck { flex: none; min-width: 72px; text-align: right; }
 .fx-item .ck form { margin: 0; }
 .fx-foot { display: flex; justify-content: flex-end; gap: 6px; padding-top: 12px; }
-.fx-foot .fx-del:not([disabled]) { color: var(--danger, #e5484d); }
+.fx-foot .fx-del:not([disabled]) { color: var(--primary); }
 .fx-foot .fx-del[disabled] { opacity: .45; cursor: not-allowed; }
 .fx-empty { padding: 16px 18px; font-size: 13px; color: var(--text-2); line-height: 1.5; }
+.fx-list > .fx-empty { background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius); }   /* 리스트가 없을 때 안내도 카드처럼 */
 
-/* 새 리스트 + (점선 상자) */
-.fx-add { display: grid; place-items: center; height: 76px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--text-2); text-decoration: none; }
+/* 새 리스트 + (점선 상자) : 리스트 칸 맨 아래에 붙어 있다 (목록이 길어도 스크롤 밖) */
+.fx-add { flex: none; display: grid; place-items: center; height: 56px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--text-2); text-decoration: none; }
 .fx-add span { width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; font-size: 20px; background: var(--bg-panel); }
 .fx-add:hover { border-color: var(--primary); color: var(--primary); }
 .fx-add:hover span { border-color: var(--primary); }
 
-/* ---------- 오른쪽 : 지도 (스크롤해도 따라온다) ---------- */
-.fx-map { position: sticky; top: 16px; height: calc(100vh - 140px); min-height: 560px; margin-bottom: 0; }
-.fx-map .route-card { top: 16px; right: 16px; }
+/* ---------- 가운데 : 리스트 크게 ↔ 지도 크게 버튼 (지도 가운데 높이에 따라온다) ----------
+   top % = 칸(grid 줄) 높이 기준. 지도 크게 = 칸 가운데, 리스트 크게 = (칸 − 경로 카드 자리) 의 가운데. 22px = 버튼 반지름 */
+.fx-toggle-col { position: relative; align-self: start; top: calc((100% - var(--fx-rc-h)) / 2 - 22px);
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  transition: top var(--fx-dur) var(--fx-ease); }
+.fx-split.map-wide .fx-toggle-col { top: calc(50% - 22px); }
+.fx-toggle { position: relative; width: 44px; height: 44px; padding: 0; border: 1px solid var(--text); border-radius: 50%; background: var(--bg-panel); color: var(--text); cursor: pointer; }
+.fx-toggle:hover { border-color: var(--primary); color: var(--primary); }
+.fx-toggle i { transition: transform var(--fx-dur) var(--fx-ease), margin var(--fx-dur) var(--fx-ease); position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -3px;
+  border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }   /* ‹ : 지도를 왼쪽으로 넓힘 */
+.fx-split.map-wide .fx-toggle i { margin-left: -7px; transform: rotate(-135deg); }                            /* › : 리스트를 오른쪽으로 넓힘 */
+.fx-toggle-tx { font-size: 11px; color: var(--text-2); white-space: nowrap; }
+
+/* ---------- 오른쪽 : 지도 + 경로 카드 (칸 높이에 딱 맞춤) ----------
+   지도 높이 : 리스트 크게 = 칸 높이 − 경로 카드 자리(--fx-rc-h) / 지도 크게 = 칸 높이 전부. 크기가 바뀌면 JS(ResizeObserver → syncSize)가 네이버 지도에 알려 준다 */
+.fx-mapcol { position: relative; min-width: 0; min-height: 0; overflow: hidden; }   /* 바뀌는 동안 아래로 잠깐 넘치는 경로 카드가 페이지 스크롤을 만들지 않게 */
+.fx-map { height: calc(100% - var(--fx-rc-h)); margin-bottom: 0; transition: height var(--fx-dur) var(--fx-ease); }
+.fx-split.map-wide .fx-map { height: 100%; }
 .fx-map .map-ctrl { right: 16px; bottom: 16px; }
+/* 경로 카드 : 지도 크게 = 지도 오른쪽 위에 뜸 / 리스트 크게 = 지도 아래에 붙음 (작은 지도를 가리지 않게) */
+.fx-mapcol .route-card { right: 16px; top: 16px; transition: opacity .2s ease; }
+/* 바뀌는 동안 경로 카드는 잠깐 숨김 (지도 아래 ↔ 지도 위로 자리를 옮기는 순간이 안 보이게) */
+.fx-split.fx-anim .fx-mapcol .route-card { opacity: 0; transition-duration: .14s; }
+.fx-split.list-wide .fx-mapcol .route-card { position: static; width: auto; margin-top: 12px; }
 .fx-map-empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 11; padding: 12px 18px; font-size: 13px;
   color: var(--text-2); background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius); }
+
+/* 좁은 화면 : 위아래로 쌓고 버튼은 숨김 (지도는 약도 크기, 경로 카드는 지도 아래) */
+/* 좁은 화면은 한 화면 맞춤을 풀고 페이지가 스크롤된다 (리스트도 내용만큼 늘어남) */
+@media (max-width: 1100px) {
+  .fx-page { display: block; height: auto; min-height: 0; padding-bottom: 48px; }
+  .fx-split, .fx-split.map-wide { grid-template-columns: 1fr; grid-template-rows: none; align-items: start; }
+  .fx-list { overflow: visible; padding-right: 0; }
+  .fx-split .fx-map, .fx-split.map-wide .fx-map { height: 420px; }
+  .fx-toggle-col { display: none; }
+  .fx-mapcol { position: static; }
+  .fx-split .fx-mapcol .route-card { position: static; width: auto; margin-top: 12px; }
+  .fx-split.map-wide .fx-item .bd, .fx-split.map-wide .fx-item .fac { display: none; }
+}

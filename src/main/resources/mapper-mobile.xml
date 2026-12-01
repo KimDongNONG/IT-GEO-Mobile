@@ -13,7 +13,9 @@
 	</insert>
 
 	<select id="getRecordDetails" resultType="itgeo.to.RecordDetailTO">
-		SELECT record_id, resident_status, scores, supports, source, transcript
+		SELECT record_id, resident_status, scores, supports, source, transcript,
+		       transcript_status, transcript_error, transcript_lang, transcript_model, transcript_truncated,
+		       DATE_FORMAT(transcribed_at, '%Y-%m-%d %H:%i') transcribed_at
 		  FROM survey_record_detail
 		 WHERE record_id IN <foreach collection="list" item="id" open="(" separator="," close=")">#{id}</foreach>
 	</select>
@@ -46,4 +48,73 @@
 		  JOIN visit_history v ON v.visit_id = r.visit_id
 		 WHERE r.record_id = #{recordId} AND v.user_id = #{userId}
 	</select>
+
+	<!-- ================================================================
+	     [녹음 STT] 기록 1건 = 녹음 1개. 상태 칸은 db/01_voice_columns.sql
+	     흐름 : claimVoice(QUEUED, 새 시도 id) → startVoice(PROCESSING) → finishVoice(DONE) / failVoice(FAILED)
+	     시작 · 저장 · 실패는 모두 "내 시도 id" 일 때만 바뀐다 (옛 작업이 새 작업을 덮지 않음)
+	     멈춤 판정은 expireStaleVoices 한 곳 (PROCESSING 만, Whisper 시작 시각 기준). 대기(QUEUED)는 시간으로 실패 처리하지 않음
+	     ================================================================ -->
+
+	<select id="getVoice" parameterType="long" resultType="itgeo.to.RecordDetailTO">
+		SELECT record_id, transcript, transcript_status, transcript_upload_id, transcript_attempt_id, transcript_error, transcript_lang,
+		       transcript_model, transcript_truncated,
+		       DATE_FORMAT(transcript_queued_at, '%Y-%m-%d %H:%i:%s') transcript_queued_at,
+		       DATE_FORMAT(transcript_started_at, '%Y-%m-%d %H:%i:%s') transcript_started_at,
+		       DATE_FORMAT(transcribed_at, '%Y-%m-%d %H:%i:%s') transcribed_at
+		  FROM survey_record_detail
+		 WHERE record_id = #{recordId}
+	</select>
+
+	<!-- 받기. 1행 = 받음 / 0행 = 다른 요청이 대기 · 변환 중이거나 이미 녹취록 있음 (서비스가 getVoice 로 다시 읽어 구분)
+	     받을 수 있는 상태 : 녹음 없음 · 실패. 한 UPDATE 라 동시에 두 요청이 와도 하나만 1행 (InnoDB 행 잠금) -->
+	<update id="claimVoice" parameterType="map">
+		UPDATE survey_record_detail
+		   SET transcript_status = 'QUEUED', transcript_upload_id = #{uploadId}, transcript_attempt_id = #{attempt},
+		       transcript_error = NULL, transcript_lang = NULL, transcript_model = NULL, transcript_truncated = NULL,
+		       transcript_queued_at = NOW(), transcript_started_at = NULL, transcribed_at = NULL
+		 WHERE record_id = #{recordId}
+		   AND ((transcript_status IS NULL AND transcript IS NULL) OR transcript_status = 'FAILED')
+	</update>
+
+	<!-- 대기열에서 꺼내 Whisper 시작 -->
+	<update id="startVoice" parameterType="map">
+		UPDATE survey_record_detail
+		   SET transcript_status = 'PROCESSING', transcript_started_at = NOW()
+		 WHERE record_id = #{recordId} AND transcript_attempt_id = #{attempt} AND transcript_status = 'QUEUED'
+	</update>
+
+	<update id="finishVoice" parameterType="map">
+		UPDATE survey_record_detail
+		   SET transcript = #{transcript}, transcript_status = 'DONE', transcript_lang = #{lang}, transcript_model = #{model},
+		       transcript_truncated = #{truncated}, transcript_error = NULL, transcribed_at = NOW()
+		 WHERE record_id = #{recordId} AND transcript_attempt_id = #{attempt} AND transcript_status = 'PROCESSING'
+	</update>
+
+	<!-- DONE 저장 뒤 확인 실패 : 내 시도의 DONE 만 FAILED 로 되돌리고 글자를 비운다 (틀린 녹취록이 DONE 으로 남지 않게) -->
+	<update id="failSavedVoice" parameterType="map">
+		UPDATE survey_record_detail
+		   SET transcript = NULL, transcript_status = 'FAILED', transcript_error = 'SAVE_FAILED', transcribed_at = NULL
+		 WHERE record_id = #{recordId} AND transcript_attempt_id = #{attempt} AND transcript_status = 'DONE'
+	</update>
+
+	<update id="failVoice" parameterType="map">
+		UPDATE survey_record_detail
+		   SET transcript_status = 'FAILED', transcript_error = #{error}
+		 WHERE record_id = #{recordId} AND transcript_attempt_id = #{attempt} AND transcript_status IN ('QUEUED', 'PROCESSING')
+	</update>
+
+	<!-- 멈춘 변환 : Whisper 를 시작한 지 staleMin 분이 지나도 PROCESSING (Whisper 대기 한도가 그보다 짧아 정상이면 생길 수 없음) -->
+	<update id="expireStaleVoices" parameterType="int">
+		UPDATE survey_record_detail
+		   SET transcript_status = 'FAILED', transcript_error = 'STALE'
+		 WHERE transcript_status = 'PROCESSING' AND transcript_started_at &lt; NOW() - INTERVAL #{staleMin} MINUTE
+	</update>
+
+	<!-- 서버가 켜질 때 : 메모리 대기열이 사라졌으니 대기 · 변환 중은 실패로 (앱이 다시 보냄) -->
+	<update id="failStaleVoices">
+		UPDATE survey_record_detail
+		   SET transcript_status = 'FAILED', transcript_error = 'SERVER_RESTART'
+		 WHERE transcript_status IN ('QUEUED', 'PROCESSING')
+	</update>
 </mapper>

@@ -99,6 +99,14 @@ public class ArchiveDAO {
 		return session.selectOne("mapper-archive.getPlanByBld", p);
 	}
 
+	/** 내 리스트 기준 이 건물의 현재 상태 코드 (mapper-status.xml 공통 규칙) */
+	public String getOutcomeByBld(long userId, String bldId) {
+		Map<String, Object> p = new HashMap<>();
+		p.put("userId", userId);
+		p.put("bldId", bldId);
+		return session.selectOne("mapper-status.getOutcomeByBld", p);
+	}
+
 	public List<RecordTO> getRecordList(String bldId) {
 		return session.selectList("mapper-archive.getRecordList", bldId);
 	}

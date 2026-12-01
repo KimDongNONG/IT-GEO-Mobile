@@ -41,15 +41,22 @@
 
 	<!-- 모바일 달력 (api/mobile/schedule.do) : 내 일정 날짜별로 리스트 안의 건물까지 펼친다.
 	     record_id     = 그 건물을 "그 날짜에" 확인한 기록 중 마지막 1건 (같은 리스트를 다른 날에 또 넣어도 날짜별로 따로 보임)
-	     prev_result   = 그 날짜 이전 이 건물의 마지막 방문 결과 (부재였으면 앱이 '재방문'으로 표시) -->
+	     prev_result   = 그 날짜 이전 이 건물의 마지막 방문 결과 (부재였으면 앱이 '재방문'으로 표시)
+	     outcome · prev_outcome = 위 두 결과를 공통 규칙(mapper-status.xml 규칙 1)으로 판정한 코드. 앱이 결과 값을 따로 해석하지 않아도 되게 같이 준다 -->
 	<select id="selectMyItems" resultType="itgeo.to.ScheduleItemTO">
 		SELECT s.schedule_id, DATE_FORMAT(s.sched_date, '%Y-%m-%d') sched_date, s.survey_id, l.title
 		     , p.plan_id, p.factor_id, f.bld_id, p.visit_order
 		     , b.addr, b.bld_nm, b.use_nm, b.sgg_cd, CAST(f.vulnerability_score AS SIGNED) score
+		     , (SELECT CASE WHEN JSON_VALID(vl.criteria) AND JSON_UNQUOTE(JSON_EXTRACT(vl.criteria, '$.model')) = 'b' THEN 'b' END
+		          FROM vulnerability_list vl WHERE vl.vulnerability_id = f.vulnerability_id) score_model
 		     , r.record_id, DATE_FORMAT(v.visited_at, '%H:%i') visit_time, v.result, d.supports
+		     , <include refid="mapper-status.judgeVisit"><property name="result" value="v.result"/></include> outcome
 		     , (SELECT v2.result FROM visit_history v2
 		         WHERE v2.bld_id = f.bld_id AND v2.visited_at &lt; s.sched_date
 		         ORDER BY v2.visited_at DESC, v2.visit_id DESC LIMIT 1) prev_result
+		     , (SELECT <include refid="mapper-status.judgeVisit"><property name="result" value="v2.result"/></include> FROM visit_history v2
+		         WHERE v2.bld_id = f.bld_id AND v2.visited_at &lt; s.sched_date
+		         ORDER BY v2.visited_at DESC, v2.visit_id DESC LIMIT 1) prev_outcome
 		  FROM survey_schedule s
 		  JOIN survey_list l           ON l.survey_id = s.survey_id
 		  JOIN survey_plan p           ON p.survey_id = s.survey_id

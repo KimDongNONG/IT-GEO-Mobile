@@ -1,0 +1,209 @@
+/* ===== 현장 확인 리스트 만들기 : 탭 머리 + 추천받기 탭 (최종 시안 6안, 2026-11-26) =====
+   fieldedit.jsp 전용. 색 · 테두리는 common.css 의 변수(--line, --primary …)를 쓴다.
+   카드 · 버튼 · 칸 · 지도 위 상자 모양은 pages.css 것(.fe-grid .card .seg .field .map-float .rt-box)을 그대로 쓰고,
+   여기에는 추천받기 탭에서 새로 필요한 것만 둔다. */
+
+/* ---------- 탭에 따라 보이는 것 ---------- */
+.fe-page[data-tab="rec"] .only-pick,
+.fe-page[data-tab="pick"] .only-rec { display: none !important; }
+
+/* ---------- 탭 머리 (왼쪽 카드 맨 위) ---------- */
+.fe-grid .card-head.fe-tabhead { padding-left: 6px; }
+.fe-tabs { display: flex; align-self: stretch; gap: 2px; }
+.fe-tabs button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 0; border-bottom: 2px solid transparent;
+  background: none; font-size: 13px; color: var(--text-2); white-space: nowrap; cursor: pointer; }
+.fe-tabs button:hover { color: var(--text); }
+.fe-tabs button.active { color: var(--text); font-weight: 700; border-bottom-color: var(--primary); cursor: default; }
+.fe-tabs button b { font-weight: 400; font-size: 12px; color: var(--primary); }
+.fe-tabs button b:empty { display: none; }
+.fe-tabs button:focus-visible, .rec-item:focus-visible, .rec-more summary:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* "저장 전" 표시 (아직 리스트 · 캘린더에 없다는 뜻) */
+.badge.fe-draft { margin-left: 8px; border-style: dashed; font-weight: 400; color: var(--text); background: var(--bg-panel); vertical-align: 2px; }
+
+/* 직접 고르기 탭의 보관함 건물 줄 : "B 환산 · 기존" 표시가 붙은 줄은 칸이 7개인데 pages.css 의 칸은 6개라 마지막 칸이 다음 줄로 밀렸다.
+   그 표시가 있는 줄에만 칸을 하나 더 준다 (줄의 내용 · 동작은 그대로) */
+.fe-grid .pick-row:has(> .tag-model) { grid-template-columns: 14px minmax(0, 1fr) auto auto 28px auto 76px; }
+.fe-grid .pick-row:has(> .tag-model) > span:last-child .badge { white-space: nowrap; }
+
+/* ---------- 큰 틀 : 왼쪽 조건(좁게) | 오른쪽 결과(넓게). 높이는 내용만큼, 위쪽을 맞춘다 ---------- */
+.fe-grid.rec-grid { grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); align-items: start; }
+.fe-grid.rec-grid > .rec-out { position: relative; overflow: visible; }      /* 확인 창이 카드 위로 뜬다 */
+
+/* 새 리스트 화면의 지도 : 편집 화면(380)보다 높게 */
+.fe-map.fe-map-tall { height: max(520px, calc(100vh - 620px)); }
+
+/* ---------- 왼쪽 : 추천 조건 ---------- */
+.rec-lead { padding: 16px 18px 4px; font-size: 13.5px; line-height: 1.5; }
+.rec-lead b { font-weight: 700; }
+.rec-lead small { display: block; margin-top: 3px; font-size: 12px; color: var(--text-2); }
+
+.rec-form { display: flex; flex-direction: column; gap: 12px; padding: 12px 18px 16px; border-bottom: 1px solid var(--line-soft); }
+.rec-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; color: var(--text-2); }
+.rec-field > span small { margin-left: 4px; font-size: 11px; color: var(--text-3); }
+/* 기준일 · 방문 수 · 점수 기준 칸은 길이가 같다 */
+.rec-field .field, .rec-field .seg { width: 210px; min-width: 0; flex: none; }
+.rec-field .field { height: 32px; background-color: var(--bg-panel); font-size: 13px; }
+.rec-field .seg button { flex: 1; min-width: 0; height: 30px; padding: 0; justify-content: center; }
+.rec-field .seg button + button, .rec-field .seg select { border-left: 1px solid var(--line); }
+/* 방문 수 [기타] : 버튼 줄 안에 들어가는 고르기 칸 */
+.rec-field .seg select { flex: 1.25; min-width: 0; height: 30px; padding: 0 2px; border: 0; border-left: 1px solid var(--line); border-radius: 0;
+  background: none; font-size: 12px; color: var(--text-2); text-align: center; text-align-last: center; cursor: pointer; }
+.rec-field .seg select.on { background: var(--primary); color: #fff; }
+.rec-field .seg select option { color: var(--text); background: var(--bg-panel); }
+.rec-run { width: 100%; height: 40px; margin-top: 4px; }
+
+.rec-scope { padding: 12px 18px 16px; font-size: 12px; line-height: 1.6; color: var(--text-2); }
+.rec-scope b { color: var(--text); }
+
+/* 보관함 › 추천 가능 › 이번 추천 */
+.rec-count { display: flex; align-items: center; gap: 6px; padding: 12px 18px; border-bottom: 1px solid var(--line-soft); }
+.rec-count span { flex: 1; font-size: 11px; line-height: 1.4; color: var(--text-2); }
+.rec-count span b { display: block; font-size: 17px; color: var(--text); }
+.rec-count span b small { margin-left: 1px; font-size: 11px; font-weight: 400; color: var(--text-2); }
+.rec-count span.on b { color: var(--primary); }
+.rec-count i { font-style: normal; color: var(--text-3); }
+
+/* 접었다 펴는 줄 (뺀 건물 · 추천 근거) */
+.rec-more { border-bottom: 1px solid var(--line-soft); font-size: 12px; color: var(--text-2); }
+.rec-more:last-child { border-bottom: 0; }
+.rec-more summary { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 8px 18px; list-style: none; cursor: pointer; }
+.rec-more summary::-webkit-details-marker { display: none; }
+.rec-more summary > span { flex: 1; min-width: 0; line-height: 1.5; }
+.rec-more summary b { font-weight: 500; color: var(--text); }
+.rec-more summary::after { content: ''; flex: none; width: 7px; height: 7px; margin-right: 4px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg); }
+.rec-more[open] summary::after { transform: translateY(2px) rotate(-135deg); color: var(--primary); }
+.rec-more-body { padding: 0 18px 12px; line-height: 1.7; }
+.rec-more-body ul, .rec-more-body ol { margin: 0; padding-left: 16px; }
+.rec-more-body ul { list-style: disc; }
+.rec-more-body h4 { margin: 8px 0 2px; font-size: 12px; color: var(--text); }
+.rec-reasons { margin-bottom: 8px !important; padding-left: 0 !important; list-style: none; }
+.rec-reasons li { padding: 5px 0; border-bottom: 1px solid var(--line-soft); }
+.rec-reasons li b { display: block; font-weight: 600; color: var(--text); }
+.rec-reasons li small { display: block; font-size: 11px; color: var(--text-3); }
+.rec-cluster-chk { margin-top: 8px; font-size: 12px; color: var(--text); }
+
+/* ---------- 오른쪽 : 추천 결과 표 ---------- */
+.rec-result { min-height: 0; }
+.rec-tablewrap { position: relative; overflow-x: auto; }
+.rec-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.rec-table th { padding: 8px 12px; background: var(--bg-panel); border-bottom: 1px solid var(--line-soft); text-align: left; font-size: 11px; font-weight: 500;
+  color: var(--text-3); white-space: nowrap; }
+.rec-table th.r { text-align: right; }
+.rec-table td { padding: 10px 12px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; white-space: nowrap; }
+.rec-table tr:last-child td { border-bottom: 0; }
+.rec-table th:first-child, .rec-table td:first-child { width: 36px; padding-left: 18px; }
+.rec-table th:last-child, .rec-table td:last-child { padding-right: 18px; }
+.rec-table .num { width: 22px; height: 22px; flex-basis: 22px; font-size: 11px; }
+
+.rec-item { cursor: pointer; }
+.rec-item:hover td { background: var(--bg-card); }
+.rec-item.sel td { background: var(--primary-tint); }
+.rec-item.sel td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+.rec-item .c-bld { white-space: normal; }
+.rec-item .c-bld a { display: inline-block; font-size: 13px; font-weight: 600; color: var(--text); text-decoration: none; }
+.rec-item .c-bld a:hover { color: var(--primary); text-decoration: underline; }
+.rec-item .c-bld small { display: block; margin-top: 2px; font-size: 11.5px; color: var(--text-2); }
+.rec-item .c-bld .addr { display: none; }          /* 좁은 화면에서만 주소를 따로 한 줄로 보여 준다 */
+.rec-item .c-rank { color: var(--text-2); }
+.rec-item .c-sc { text-align: right; font-size: 15px; font-weight: 700; color: #f05252; }
+
+/* 추천 사유 · 방문 상태 표시 (글자 + 모양. 색만으로 구분하지 않는다) */
+.rec-why, .rec-st { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: 1px solid transparent; border-radius: var(--radius);
+  font-size: 11px; white-space: nowrap; color: var(--text); background: var(--bg-card); }
+.rec-why svg, .rec-st svg { flex: none; width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rec-why.anchor { border-color: var(--primary); color: var(--primary); background: var(--primary-tint); font-weight: 700; }
+.rec-st { border-color: var(--line); color: var(--text-2); background: var(--bg-panel); }
+.rec-st.visited { border-color: var(--warn); color: var(--warn); }
+
+/* 추천 전 : 빈 줄 위에 안내 한 줄 */
+.rec-table tr.ghost td { height: 55px; }
+.rec-table tr.ghost .num { background: var(--bg-hover); color: var(--text-3); }
+.rec-table tr.ghost i { display: block; width: 70%; height: 10px; background: var(--bg-hover); border-radius: var(--radius); }
+.rec-table tr.ghost i.s { width: 50%; }
+.rec-before .msg { position: absolute; inset: 34px 0 0; display: grid; place-items: center; padding: 16px; text-align: center; }
+.rec-hint, .rec-before .rec-empty { padding: 10px 18px; background: var(--bg-panel); border: 1px solid var(--line-soft); border-radius: var(--radius);
+  font-size: 13px; line-height: 1.7; color: var(--text-2); }
+.rec-empty { padding: 28px 18px; font-size: 13px; line-height: 1.7; color: var(--text-2); text-align: center; }
+.rec-empty small { display: block; font-size: 12px; color: var(--text-3); }
+.rec-map-note { padding: 8px 18px; border-top: 1px solid var(--line-soft); font-size: 12px; color: var(--text-2); }
+
+/* 조건이 바뀐 뒤의 옛 추천 : 흐리게 두고 저장을 막는다 */
+.rec-out.stale .rec-tablewrap { opacity: .45; }
+
+/* ---------- 오른쪽 아래 : 저장 줄 ---------- */
+.rec-save { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 0 12px; padding: 12px 6px; border-top: 1px solid var(--line-soft); }
+.rec-save > .btn-primary { margin-left: auto; height: 40px; min-width: 132px; }
+.rec-save > .btn-primary:disabled, .rec-pop .btn:disabled, .rec-run:disabled { opacity: .4; cursor: default; }
+.rec-sum { display: flex; flex-wrap: wrap; gap: 6px 26px; }
+.rec-sum span { display: inline-flex; align-items: baseline; gap: 5px; font-size: 11.5px; color: var(--text-2); }
+.rec-sum span b { font-size: 14px; color: var(--text); }
+.rec-sum .ico { align-self: center; width: 14px; height: 14px; fill: none; stroke: var(--primary); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.rec-sum .rec-state { font-size: 12px; }
+.rec-sum .rec-state.warn { color: var(--warn); }
+
+/* [리스트 저장] 위에 뜨는 확인 창 */
+.rec-pop { position: absolute; right: 18px; bottom: 66px; z-index: 12; width: 360px; padding: 14px 16px; background: var(--bg-panel); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--shadow); font-size: 13px; }
+.rec-pop::after { content: ''; position: absolute; right: 52px; bottom: -6px; width: 10px; height: 10px; background: var(--bg-panel);
+  border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); transform: rotate(45deg); }
+.rec-pop > b { display: block; margin-bottom: 6px; }
+.rec-pop ul { margin: 0 0 12px; padding-left: 18px; list-style: disc; font-size: 12px; line-height: 1.7; color: var(--text-2); }
+.rec-pop .act { display: flex; justify-content: flex-end; gap: 6px; }
+.rec-pop-error { margin: -4px 0 10px; font-size: 12px; line-height: 1.6; color: var(--danger); }
+
+/* ---------- 지도 위 ---------- */
+.fe-map .map-float.bl { flex-wrap: wrap; row-gap: 4px; max-width: calc(100% - 20px); }
+.lg-line { display: inline-block; width: 22px; margin-right: 4px; border-top: 2px dotted var(--primary); vertical-align: 3px; }
+.rec-pin.sel { box-shadow: 0 0 0 4px var(--primary), 0 1px 4px rgba(0, 0, 0, .6); transform: scale(1.15); }
+/* 추천되지 않은 보관함 건물 : 범례와 같은 빈 원 (누를 수 없다) */
+.hollow-pin.rec-hollow { width: 16px; height: 16px; border: 2.5px solid var(--primary); background: var(--bg-panel); cursor: default; }
+.hollow-pin.rec-hollow:hover { border-color: var(--primary); }
+.rec-cluster { transform: translate(-50%, -50%); padding: 1px 7px; border: 1px solid var(--primary); border-radius: var(--radius); background: var(--bg-panel);
+  font-size: 11px; white-space: nowrap; color: var(--primary); }
+.rt-box .rec-rt-cap { align-self: flex-end; font-size: 11px; color: var(--text-3); }
+
+/* ---------- 좁은 화면 ---------- */
+@media (max-width: 1100px) {
+  .fe-grid.rec-grid { grid-template-columns: minmax(0, 1fr); }
+  .fe-map.fe-map-tall { height: 460px; }
+}
+@media (max-width: 720px) {
+  .fe-map.fe-map-tall { height: 340px; }
+  .fe-tabs button { padding: 0 10px; }
+  .rec-field .field, .rec-field .seg { width: min(210px, 62%); }
+
+  /* 표를 건물마다 한 묶음으로 : [번호] 건물 · 주소 · 거리 [점수] / 사유 · 우선순위 · 상태 */
+  .rec-tablewrap { overflow-x: visible; }
+  .rec-table thead { display: none; }
+  .rec-table, .rec-table tbody { display: block; }
+  .rec-table tr.rec-item { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 8px; row-gap: 6px; align-items: center;
+    padding: 12px 14px; border-bottom: 1px solid var(--line-soft); }
+  .rec-table tr.rec-item:last-child { border-bottom: 0; }
+  .rec-table tr.rec-item td { display: block; padding: 0; border: 0; width: auto; }
+  .rec-item .c-num { grid-column: 1; grid-row: 1; }
+  .rec-item .c-bld { grid-column: 2; grid-row: 1; }
+  .rec-item .c-sc { grid-column: 3; grid-row: 1; }
+  .rec-item .c-why { grid-column: 2 / 4; grid-row: 2; }
+  .rec-item .c-rank, .rec-item .c-st { grid-row: 3; }
+  .rec-item .c-rank { grid-column: 2; }
+  .rec-item .c-rank::before { content: '우선순위 '; }
+  .rec-item .c-st { grid-column: 3; justify-self: end; }
+  .rec-item .c-bld .addr { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rec-item.sel td:first-child { box-shadow: none; }
+  .rec-item.sel { box-shadow: inset 3px 0 0 var(--primary); background: var(--primary-tint); }
+  .rec-item.sel td { background: none; }
+  .rec-table tr.ghost { display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 14px; border-bottom: 1px solid var(--line-soft); }
+  .rec-table tr.ghost td { display: block; height: auto; padding: 0; border: 0; flex: 1; }
+  .rec-table tr.ghost td:first-child { flex: none; }
+  .rec-table tr.ghost td:nth-child(n+4) { display: none; }
+  .rec-before .msg { inset: 0; }
+
+  .rec-save > .btn-primary { width: 100%; margin-left: 0; }
+  .rec-pop { left: 12px; right: 12px; width: auto; bottom: 62px; }
+  /* 추천받기 탭 : 이동시간 상자를 위로 올려 범례와 겹치지 않게 한다 (그 자리의 확대 · 축소 버튼은 숨긴다) */
+  .fe-map #recRtBox { top: 10px; bottom: auto; gap: 10px; padding: 8px 10px; }
+  .fe-map #recOnlyBox { top: 72px; }
+  .fe-page[data-tab="rec"] .fe-map:has(#recRtBox:not([hidden])) .map-ctrl { display: none; }
+}

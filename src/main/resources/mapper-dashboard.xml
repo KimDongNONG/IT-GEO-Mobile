@@ -6,13 +6,17 @@
 	     대시보드 (dashboard.do). 테이블 = reference/db/07_ai_report.sql(recent_view · monthly_report) + 업무 캘린더 survey_schedule(06) + 기존 현장확인 테이블
 	     "업무 리스트에 저장한 건물" = 내 현장확인 리스트(survey_list)에 담긴 건물(survey_plan)
 	     "고위험 가구" = 가구 위험_등급(household.risk_grade) '고위험고립' → bld_resident_stat.high_iso_cnt (04_update.sql [D])
-	     건물 하나가 여러 리스트에 담겨 있어도 1번만 센다. 리스트 중 한 곳에서라도 확인 기록이 있으면 확인
-	     before (yyyy-MM-dd) 를 주면 그 날 0시 전에 남긴 확인 기록만 센다 (보고서의 "전월 대비 확인율")
+	     건물 하나가 여러 리스트에 담겨 있어도 1번만 센다.
+	     확인(checked) = 건물의 현재 상태가 완료 (mapper-status.xml 공통 규칙. 부재 · 거부 · 보류로 끝난 건물은 확인으로 세지 않는다)
+	     before (yyyy-MM-dd) 를 주면 그 날 0시 전에 남긴 확인 기록만 가지고 판정한다 (보고서의 "전월 대비 확인율")
 	     ================================================================ -->
 	<sql id="myFieldBlds">
 		SELECT b.bld_id, b.emd_nm, IFNULL(rs.high_iso_cnt, 0) high_cnt
-		     , MAX(EXISTS (SELECT 1 FROM survey_record sr WHERE sr.plan_id = sp.plan_id
-		                   <if test="before != null">AND sr.created_at &lt; #{before}</if>)) checked
+		     , MAX(<include refid="mapper-status.outcomeWithin">
+		               <property name="owner" value="#{userId}"/>
+		               <property name="bld"   value="b.bld_id"/>
+		               <property name="until" value="AND (#{before} IS NULL OR st_r.created_at &lt; #{before})"/>
+		           </include> IN <include refid="mapper-status.doneOutcomes"/>) checked
 		  FROM survey_plan sp
 		  JOIN survey_list sl ON sl.survey_id = sp.survey_id
 		  JOIN vulnerability_factor f ON f.factor_id = sp.factor_id
@@ -40,18 +44,21 @@
 		 ORDER BY SUM(x.high_cnt) - SUM(IF(x.checked, x.high_cnt, 0)) DESC, x.emd_nm
 	</select>
 
-	<!-- 월별 추이 = 확인 완료 : 현장 확인 리스트 항목이 처음 "확인 완료"가 된 달 기준 (항목당 1번) -->
+	<!-- 월별 추이 = 확인 완료 건물 수 : 그 건물에서 완료로 판정된 방문(mapper-status 규칙 1)의 기록이 처음 생긴 달 기준 (건물당 1번).
+	     부재 · 거부 · 보류 기록은 세지 않는다. 부재 뒤 재방문해서 완료했으면 완료한 달에 센다 -->
 	<select id="getMonthlyChecked" resultType="itgeo.to.DashboardTO$MonthStatTO">
 		SELECT DATE_FORMAT(x.first_at, '%Y-%m') ym, COUNT(*) checked
-		  FROM (SELECT sp.plan_id, MIN(sr.created_at) first_at
+		  FROM (SELECT f.bld_id, MIN(sr.created_at) first_at
 		          FROM survey_record sr
+		          JOIN visit_history v ON v.visit_id = sr.visit_id
+		           AND <include refid="mapper-status.judgeVisit"><property name="result" value="v.result"/></include> = 'DONE'
 		          JOIN survey_plan sp ON sp.plan_id = sr.plan_id
 		          JOIN survey_list sl ON sl.survey_id = sp.survey_id
 		          JOIN vulnerability_factor f ON f.factor_id = sp.factor_id
 		          JOIN building b ON b.bld_id = f.bld_id
 		         WHERE sl.user_id = #{userId}
 		         <if test="gu != null and gu != ''">AND b.sgg_cd = #{gu}</if>
-		         GROUP BY sp.plan_id) x
+		         GROUP BY f.bld_id) x
 		 WHERE x.first_at >= #{from} AND x.first_at &lt; #{to}
 		 GROUP BY ym
 	</select>
@@ -101,15 +108,25 @@
 	<!-- ===== 업무 캘린더 (읽기 전용) =====
 	     업무 캘린더(calendar.do)는 날짜에 현장확인 리스트를 넣는다 (survey_schedule : user_id, survey_id, sched_date).
 	     대시보드는 그 리스트의 건물(survey_plan)을 방문 순서대로 펼쳐서 센다. 시각은 없다
-	       재방문(REVISIT) = 일정 날짜 전에 이미 확인 기록이 있던 건물
-	       확인 결과       = 일정 날짜 이후에 남긴 가장 최근 확인 기록의 방문 결과 -->
+	       재방문(REVISIT) = 일정 날짜 전에 이미 조사 기록이 있던 건물 (다른 리스트에서 남긴 기록도 포함)
+	       확인 결과       = 일정 날짜부터 지금까지의 방문 기록으로 본 건물 상태 (mapper-status.xml 공통 규칙)
+	                         그날 부재였어도 뒤에 재방문해서 완료했으면 완료로 나온다 -->
 	<sql id="schedBlds">
 		  FROM survey_schedule s
 		  JOIN survey_plan sp ON sp.survey_id = s.survey_id
 		 WHERE s.user_id = #{userId}
 	</sql>
-	<sql id="revisitExpr">EXISTS (SELECT 1 FROM survey_record r0 JOIN visit_history v0 ON v0.visit_id = r0.visit_id
-	                           WHERE r0.plan_id = sp.plan_id AND v0.visited_at &lt; s.sched_date)</sql>
+	<!-- sf = 일정에 담긴 항목(sp)의 vulnerability_factor. 아래 두 조각을 쓰는 쿼리는 sf 를 JOIN 해 둔다 -->
+	<sql id="revisitExpr"><include refid="mapper-status.hasRecordWithin">
+		<property name="owner" value="s.user_id"/>
+		<property name="bld"   value="sf.bld_id"/>
+		<property name="until" value="AND st_v.visited_at &lt; s.sched_date"/>
+	</include></sql>
+	<sql id="outcomeSinceSched"><include refid="mapper-status.outcomeWithin">
+		<property name="owner" value="s.user_id"/>
+		<property name="bld"   value="sf.bld_id"/>
+		<property name="until" value="AND st_v.visited_at &gt;= s.sched_date"/>
+	</include></sql>
 
 	<!-- 보고서 4. 이번 달 방문 일정 : 전체 건물 수 / 오늘까지(오늘 포함) 날짜가 된 건물 수 [from, to) -->
 	<select id="getScheduleCount" resultType="java.util.HashMap">
@@ -121,7 +138,10 @@
 	<!-- 달력 점 : 날짜별 건물 수 · 재방문 수 [from, to) -->
 	<select id="getScheduleMarks" resultType="itgeo.to.DashboardTO$DayMarkTO">
 		SELECT DATE_FORMAT(s.sched_date, '%Y-%m-%d') day, COUNT(*) cnt, SUM(<include refid="mapper-dashboard.revisitExpr"/>) revisit
-		<include refid="mapper-dashboard.schedBlds"/>
+		  FROM survey_schedule s
+		  JOIN survey_plan sp ON sp.survey_id = s.survey_id
+		  JOIN vulnerability_factor sf ON sf.factor_id = sp.factor_id
+		 WHERE s.user_id = #{userId}
 		   AND s.sched_date >= #{from} AND s.sched_date &lt; #{to}
 		 GROUP BY s.sched_date
 	</select>
@@ -134,14 +154,12 @@
 		     , TRIM(CONCAT(IF(LOCATE('구 ', b.addr) > 0, SUBSTRING(b.addr, LOCATE('구 ', b.addr) + 2), b.addr), ' ', IFNULL(b.bld_nm, IFNULL(b.use_nm, '')))) title
 		     , IF(<include refid="mapper-dashboard.revisitExpr"/>, 'REVISIT', 'VISIT') sched_type
 		     , sl.title memo
-		     , (SELECT v.result FROM survey_record r JOIN visit_history v ON v.visit_id = r.visit_id
-		         WHERE r.plan_id = sp.plan_id AND v.visited_at >= s.sched_date
-		         ORDER BY v.visited_at DESC, r.record_id DESC LIMIT 1) check_result
+		     , NULLIF(<include refid="mapper-dashboard.outcomeSinceSched"/>, 'NONE') check_outcome
 		  FROM survey_schedule s
 		  JOIN survey_list sl ON sl.survey_id = s.survey_id
 		  JOIN survey_plan sp ON sp.survey_id = s.survey_id
-		  JOIN vulnerability_factor f ON f.factor_id = sp.factor_id
-		  JOIN building b ON b.bld_id = f.bld_id
+		  JOIN vulnerability_factor sf ON sf.factor_id = sp.factor_id
+		  JOIN building b ON b.bld_id = sf.bld_id
 		 WHERE s.user_id = #{userId} AND s.sched_date = #{date}
 		 ORDER BY sl.title, s.schedule_id, sp.visit_order IS NULL, sp.visit_order, sp.plan_id
 	</select>

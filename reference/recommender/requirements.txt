@@ -1,0 +1,7 @@
+# 추천 API 를 실행하는 데 꼭 필요한 패키지 (서버에 올릴 때는 이 파일만 설치)
+fastapi==0.165.0
+uvicorn==0.54.0
+pydantic==2.13.5
+scikit-learn==1.9.1
+numpy==2.5.3
+scipy==1.18.1

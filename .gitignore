@@ -20,5 +20,41 @@ reference/*
 reference/db/*
 !reference/db/*.sql
 
+# 전처리 자동화(데이터 업데이트 배치) : 실행에 필요한 소스 · Docker 빌드 파일 · 컨테이너 설정만 올린다
+# (원천 데이터 · 결과 CSV · 배치 상태(_state) · .env · 캐시 · 안내 문서 · compose 등 관리용 파일은 로컬에만 둔다)
+!reference/pipeline/
+reference/pipeline/*
+!reference/pipeline/Dockerfile
+!reference/pipeline/.dockerignore
+!reference/pipeline/requirements.txt
+!reference/pipeline/api.py
+!reference/pipeline/run.py
+!reference/pipeline/load_db.py
+!reference/pipeline/validate.py
+!reference/pipeline/config_docker.yaml
+!reference/pipeline/steps/
+reference/pipeline/steps/*
+!reference/pipeline/steps/*.py
+
+# 현장확인 리스트 추천 서버(Python FastAPI + scikit-learn, 웹의 추천받기 탭이 부른다) : 실행 · 테스트에 필요한 소스만 올린다
+# (가상환경(.venv) · 캐시 · 설치 기록은 로컬에만 둔다. 받은 뒤 1_setup_venv.cmd 를 한 번 실행하면 .venv 가 생긴다)
+!reference/recommender/
+reference/recommender/*
+!reference/recommender/README.md
+!reference/recommender/1_setup_venv.cmd
+!reference/recommender/2_run_api.cmd
+!reference/recommender/3_run_tests.cmd
+!reference/recommender/run_api.py
+!reference/recommender/requirements.txt
+!reference/recommender/requirements-dev.txt
+!reference/recommender/requirements-analysis.txt
+!reference/recommender/app/
+!reference/recommender/recommender_core/
+!reference/recommender/tests/
+reference/recommender/**/__pycache__/
+
 # 팀원 안내 문서 (로컬 전용)
 ITGEO_이름변경_안내.md
+
+# DB 성능 설정 (MySQL 버퍼 풀 2GB, 각자 PC 에서만 실행 · 커밋 안 함)
+reference/db/0_first_setting.sql

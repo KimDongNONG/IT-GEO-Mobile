@@ -13,6 +13,7 @@ public class GuTO {
 	private double lng;
 	private int total;
 	private int riskCount;              // scoreMin 이상 건물 수
-	private int checkedCnt;             // 현장 확인된 건물 수 (checkedMonths 기간)
+	private int checkedCnt;             // 확인 완료 건물 수 (checkedMonths 기간, 내 기록 기준)
+	private int visitedCnt;             // 방문 이력이 있는 건물 수 (완료 여부와 상관없음)
 	private List<double[]> ring;        // [[lng, lat], ...]
 }

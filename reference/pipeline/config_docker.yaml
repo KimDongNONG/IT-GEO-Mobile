@@ -1,0 +1,32 @@
+# Docker 실행용 (C:/final_data 를 /data 로 연결). config_final_data.yaml 과 경로만 다르다.
+raw_dir: /data
+out_dir: /data/pipeline_out
+crs: 5186
+prev_dir: /data
+load_db: false          # 12단계 전체 실행 뒤 35컬럼 통째 교체. 배치 결과가 손으로 고친 값(반지하 7동 등)을 덮어쓰므로 끈다
+load_db_partial: true   # 침수흔적도만 바뀌었을 때 flood_cnt · flood_depth 두 컬럼만 DB에 반영
+gu: {"11530": "구로구", "11560": "영등포구", "11470": "양천구"}
+files:
+  building: F_FAC_BUILDING_서울/F_FAC_BUILDING_11_202610.shp
+  umd: LSMD_ADM_SECT_UMD_서울_읍면동/LSMD_ADM_SECT_UMD_11_202610.shp
+  pyoje: 서울시 건축물대장 표제부.csv
+  jeonyu: 서울시 건축물대장 전유부.csv
+  price_house: 개별주택공간정보/AL_D169_11_20260526.csv
+  price_apt: 공동주택가격정보_AL_D167_11_20260519.csv
+  flood_dir: 침수흔적도
+  dxf_glob: 1MAP5000_DXF_*.zip
+  road_glob: 서울특별시_*/*/TL_SPRD_MANAGE.shp
+  lodge: 서울시 숙박업 인허가 정보.csv
+  goshi: 2026년도 고시원 현황.xlsx
+  hosp: 건강보험심사평가원_전국 병의원 및 약국 현황_20260930/1.병원정보서비스(2026.9.).csv
+  bus: 정류장 정보.csv
+  welf_glob: 서울시 *사회복지시설 목록*.csv
+  rent_sh: 서울주택도시공사_공공주택 현황_20220228.csv
+  rent_lh: 한국토지주택공사_전국 LH아파트 단지정보_20260810.csv
+  dummy_glob: itgeo_db/*_population_dummy.csv
+params:
+  dem_res: 5.0
+  fac_buffer_m: 1000
+  goshi_m2_per_hh: 24.94
+  narrow_m: 4
+  min_area_m2: 14

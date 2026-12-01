@@ -1,86 +1,132 @@
-/* 로그인 (Figma ITGEO-01) : 왼쪽 브랜드 패널 / 오른쪽 폼 */
+/* 로그인 · 전체화면 (2026-12-01) : 피그마 "로그인 개편 · 전체화면" (L01 ~ L15).
+   동네 장면(canvas)을 화면 전체에 깔고 가운데 유리 창(.dlg)을 띄운다. 라이트/다크 테마와 상관없는 화면이라 테마 토큰(common.css)을 쓰지 않는다.
+   창 색 = body[data-tone] (light | dark, login.js 가 하늘 어둠에 맞춰 바꿈)
+   창 투명도 = 기본(반투명) · .is-faint(배경을 누름 → 거의 투명) · .is-solid / :focus-within(창 위에 머묾 · 입력 중 → 불투명)
+   거의 투명할 때는 창이 장면 뒤로 물러난 것처럼 마우스를 통과시킨다 (돋보기 · 시간 끌기가 창 자리에서도 됨, 돌아오는 건 login.js dwell) */
+:root{
+  --sans:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,monospace;
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#0d1a33;color:#14213d;font-family:var(--sans);font-size:14px}
 
-.login-page {
-  display: grid;
-  grid-template-columns: 640px 1fr;
-  min-height: 100vh;
+/* 창 색 (밝은 하늘) */
+body{
+  --ink:#14213d; --sub:#4c566a; --err:#c8442f; --primary:#1b4b9b; --primary-hover:#163f85;
+  --glass:246,248,247; --glass-solid:rgba(246,248,247,.95);
+  --field:rgba(255,255,255,.42); --field-faint:rgba(255,255,255,.1); --field-solid:#fff; --field-line:rgba(20,33,61,.2);
+  --notice:rgba(20,33,61,.06); --tile:rgba(246,248,247,.92);
+  --logo-glow:drop-shadow(0 1px 20px rgba(255,255,255,.55));
 }
+/* 창 색 (어두운 하늘 = 남색 유리) */
+body[data-tone="dark"]{
+  --ink:#eef2fb; --sub:#b9c2d6; --err:#ff9b8a; --primary:#2a62c2; --primary-hover:#3570d4;
+  --glass:29,39,79; --glass-solid:rgba(12,19,43,.95);
+  --field:rgba(255,255,255,.06); --field-faint:rgba(255,255,255,.04); --field-solid:rgba(255,255,255,.14); --field-line:rgba(255,255,255,.24);
+  --notice:rgba(255,255,255,.08); --tile:rgba(12,19,43,.92);
+  --logo-glow:drop-shadow(0 2px 20px rgba(0,0,0,.4));
+}
+body[data-tone="dark"] .logo-light,body:not([data-tone="dark"]) .logo-dark,
+body[data-tone="dark"] .ic-light,body:not([data-tone="dark"]) .ic-dark{display:none}
 
-/* 왼쪽 */
-.login-visual {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 155px 72px 64px;
-  background: var(--bg-card);
-  border-right: 1px solid var(--line);
-}
-.login-logo { font-size: 41px; line-height: 1.2; }
-.login-sub { margin-top: 13px; font-size: 18px; font-weight: 700; }
-.login-desc {
-  margin-top: 10px;
-  max-width: 560px;
-  line-height: 1.6;
-  color: var(--text-2);
-}
-.login-points { margin-top: 37px; }
-.login-points li {
-  position: relative;
-  padding-left: 24px;
-  margin-bottom: 12px;
-  color: var(--text);
-}
-.login-points li::before {
-  content: "";
-  position: absolute;
-  left: 0; top: 5px;
-  width: 12px; height: 12px;
-  border-radius: 50%;
-  background: var(--line);
-}
-.login-foot { font-size: 13px; color: var(--text-2); }
+.app{position:relative;height:100%;min-height:640px;overflow:hidden}
 
-/* 오른쪽 */
-.login-form-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 40px 84px;
-  background: var(--bg);
-}
-.login-form { width: 100%; max-width: 400px; }
-.login-form h2 { font-size: 24px; font-weight: 700; }
-.login-form .desc { margin: 12px 0 17px; color: var(--text-2); }
-.login-form label { display: block; margin-bottom: 8px; }
-.login-form .field { height: 40px; margin-bottom: 20px; background: var(--bg-panel); }
+/* ── 동네 장면 (화면 전체) ── */
+.scene{position:absolute;inset:0;overflow:hidden;background:#0d1a33;touch-action:pan-y}
+canvas{display:block;width:100%;height:100%;cursor:none}
+.cap{position:absolute;left:max(clamp(24px,5vw,64px),env(safe-area-inset-left,0px));top:clamp(32px,8vh,72px);transition:opacity .9s;color:#fff;pointer-events:none;
+  text-shadow:0 1px 8px rgba(0,0,0,.35);max-width:min(460px,80%)}
+.cap h1{font-size:clamp(24px,2.6vw,36px);font-weight:700;margin:0;line-height:1.35;text-wrap:balance;transition:opacity .5s}
+.cap .sys{margin:10px 0 0;font-size:13px;line-height:1.5;opacity:.82}
+.replay{position:absolute;right:max(16px,env(safe-area-inset-right,0px));top:24px;font:inherit;font-size:12px;color:#fff;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.3);border-radius:6px;padding:5px 10px;cursor:pointer;z-index:3}
 
-.login-options .chk { display: inline-flex; margin: 0; }
-.login-options {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  height: 16px;
-  margin: 0 0 19px;
-  font-size: 13px;
-}
-.login-error {
-  margin: -8px 0 14px;
-  font-size: 13px;
-  color: var(--danger);
-}
-.login-form .btn-block { height: 44px; font-size: 13px; }
+.hud{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:14px max(20px,env(safe-area-inset-right,0px)) 16px max(20px,env(safe-area-inset-left,0px));
+  display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;color:#fff;
+  background:linear-gradient(transparent,rgba(5,10,22,.55))}
+.clock{font-family:var(--mono);font-size:22px;min-width:7.2em;font-variant-numeric:tabular-nums}
+.clock small{font-family:var(--sans);font-size:12px;opacity:.75;margin-left:6px}
+#time{flex:1 1 200px;accent-color:#ffd38a;min-width:0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{font:inherit;font-size:12px;color:#fff;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25);
+  border-radius:999px;padding:4px 10px;cursor:pointer}
+.chip[aria-pressed="true"]{background:#fff;color:#102a54;border-color:#fff}
+.wx{font-size:12px;opacity:.85}
+.hint{width:100%;display:flex;justify-content:space-between;gap:8px 24px;flex-wrap:wrap;font-size:12px;opacity:.75}
+.hint .foot{opacity:.85}
+.chip:focus-visible,button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #ffb24a;outline-offset:2px}
 
-.login-hint {
-  margin-top: 16px;
-  padding: 11px 18px;
-  background: var(--bg-card);
-  border-radius: var(--radius);
-  font-size: 12px;
-  line-height: 22px;
-  color: var(--text-2);
-}
+/* ── 가운데 창 자리 : 장면 위에 겹치고, 창 밖은 장면이 마우스를 받는다 ── */
+.stage{position:absolute;inset:0;z-index:2;display:grid;place-items:center;padding:24px 16px;pointer-events:none}
+.dlg{pointer-events:auto;box-sizing:border-box;transition:opacity .35s,color .35s,background-color .35s,border-color .35s,box-shadow .35s,backdrop-filter .35s,-webkit-backdrop-filter .35s}
 
-@media (max-width: 900px) {
-  .login-page { grid-template-columns: 1fr; }
-  .login-visual { display: none; }
+/* ── 로그인 창 (유리) ── */
+.login-dlg{width:min(400px,100%);padding:24px 28px 22px;border-radius:14px;color:var(--ink);
+  background:rgba(var(--glass),.32);border:1px solid rgba(255,255,255,.4);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 18px 50px rgba(5,12,30,.22)}
+.login-dlg.is-faint:not(:focus-within){opacity:.24;background:rgba(var(--glass),.05);border-color:rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);box-shadow:0 18px 50px rgba(5,12,30,0)}
+.login-dlg.is-solid,.login-dlg:focus-within{opacity:1;background:var(--glass-solid);border-color:rgba(255,255,255,.55);
+  -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);box-shadow:0 18px 50px rgba(5,12,30,.34)}
+.login-dlg .logo{display:block;height:26px;width:auto}
+.login-dlg h2{margin:16px 0 0;font-size:21px;font-weight:700;letter-spacing:-.2px;line-height:25px}
+.login-dlg .desc{margin:8px 0 0;font-size:13px;line-height:19.5px;color:var(--sub)}
+.login-dlg form{margin-top:18px}
+.login-dlg label.f{display:block;font-size:13px;font-weight:500;line-height:16px;padding-bottom:7px}
+.login-dlg label.f2{padding-top:6px}
+.login-dlg .input{display:block;width:100%;box-sizing:border-box;height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--field-line);
+  background:var(--field);color:var(--ink);font:inherit;font-size:14px;outline:none;transition:background-color .35s,border-color .15s,box-shadow .15s}
+.login-dlg .input::placeholder{color:var(--sub);opacity:1}
+.login-dlg.is-faint:not(:focus-within) .input{background:var(--field-faint)}
+.login-dlg.is-solid .input,.login-dlg:focus-within .input{background:var(--field-solid)}
+.login-dlg .input:focus{border-color:var(--primary);box-shadow:0 0 0 3px rgba(42,98,194,.18)}
+.login-dlg .input.err{border-color:var(--err)}
+.msg{min-height:18px;margin-top:4px;font-size:12px;line-height:18px;color:var(--err)}
+.srv-msg{margin:0 0 12px;font-size:12.5px;color:var(--err)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:6px 0 16px;font-size:13px;line-height:16px;color:var(--sub)}
+.chk{display:flex;align-items:center;gap:7px;cursor:pointer}
+.chk input{width:15px;height:15px;margin:0;accent-color:var(--primary)}
+.row a{color:var(--sub);text-decoration:none}.row a:hover{color:var(--ink);text-decoration:underline}
+.btn{display:block;width:100%;height:50px;border:0;border-radius:10px;background:var(--primary);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:background-color .15s}
+.btn:hover{background:var(--primary-hover)}.btn:disabled{opacity:.7;cursor:wait}
+.notice{margin:30px 0 0;padding:12px 14px;border-radius:8px;background:var(--notice);list-style:none;font-size:12px;line-height:21px;color:var(--sub)}
+.notice li::before{content:"· "}
+
+/* ── 로그인 후 바로 가기 = 메뉴 v3 (겉 유리 상자 없이 로고 · 큰 버튼 · 4칸) ── */
+.menu-dlg{width:min(640px,100%);display:flex;flex-direction:column;align-items:center;margin-top:12px}
+.menu-dlg.is-faint{opacity:.24}
+.login-dlg.is-faint:not(:focus-within),.menu-dlg.is-faint{pointer-events:none}
+.menu-dlg .logo{display:block;height:48px;width:auto;filter:var(--logo-glow)}
+.go-map{margin-top:22px;width:min(421px,100%);height:228px;box-sizing:border-box;border-radius:20px;background:var(--primary);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;text-decoration:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.2);filter:drop-shadow(0 16px 19px rgba(5,12,30,.32));transition:background-color .2s,transform .2s}
+.go-map span{font-size:24px;font-weight:700;letter-spacing:-.3px}
+.go-map:hover{background:var(--primary-hover);transform:translateY(-2px)}
+.tiles{margin-top:30px;width:100%;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.tile{height:112px;box-sizing:border-box;padding:0 6px;border-radius:16px;background:var(--tile);border:1px solid rgba(255,255,255,.64);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 22px rgba(5,12,30,.18);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--ink);text-decoration:none;
+  font-size:15px;font-weight:500;line-height:19.5px;transition:background-color .35s,color .35s,transform .2s,box-shadow .2s}
+.tile:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(5,12,30,.24)}
+
+/* 소속 · 로그아웃 : 시간 막대 바로 위 */
+.me{position:absolute;left:16px;right:16px;bottom:99px;display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;
+  font-size:12.5px;color:#fff;pointer-events:auto;transition:opacity .35s}
+.me .who{padding-right:2px}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;color:#fff;text-decoration:none;
+  background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background-color .15s}
+.pill:hover{background:rgba(255,255,255,.26)}
+
+/* 취약시설 찾기 → 돋보기가 화면 전체로 커지는 동안 창은 사라진다 */
+body.leaving .dlg,body.leaving .me{opacity:0;pointer-events:none}
+
+@media (max-width:860px){
+  .menu-dlg .tiles{grid-template-columns:repeat(2,1fr)}
+  .me{bottom:120px}
+}
+@media (max-height:760px){
+  .stage{place-items:start center;overflow:auto;padding-bottom:140px}
+}
+@media (prefers-reduced-motion:reduce){
+  .dlg,.go-map,.tile,.me{transition:none}
 }

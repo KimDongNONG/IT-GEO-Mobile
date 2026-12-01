@@ -1,0 +1,128 @@
+{
+  "_설명": "IT-GEO 2026년 11월 독립 시뮬레이션 설정 (scikit-learn K-means 실험 폴더). 실제 서비스·DB와 연결하지 않습니다.",
+  "seed": 202611,
+  "period_start": "2026-11-01",
+  "period_end": "2026-11-30",
+  "base_year": 2026,
+  "top_n": 300,
+  "require_real_source": true,
+  "_require_real_source_설명": "true 면 건물 원본 CSV 를 찾지 못했을 때 가상 건물 ID 로 넘어가지 않고 1단계에서 멈춥니다.",
+  "building_csv_candidates": [
+    "C:/final_data/itgeo_db/3gu_bld_db.csv",
+    "~/mnt/final_data/itgeo_db/3gu_bld_db.csv"
+  ],
+  "forbidden_roots": [
+    "D:/IT-GEO",
+    "D:/IT-GEO-Mobile",
+    "D:/wellFAIR",
+    "C:/final_data",
+    "~/mnt/IT-GEO",
+    "~/mnt/final_data"
+  ],
+  "expected": {
+    "base": 308,
+    "base_by_gu": {
+      "11530": 168,
+      "11470": 52,
+      "11560": 88
+    },
+    "rain": 301,
+    "rain_by_gu": {
+      "11530": 242,
+      "11470": 42,
+      "11560": 17
+    },
+    "common": 136,
+    "union": 473,
+    "cold": 180,
+    "cold_by_gu": {
+      "11530": 76,
+      "11470": 17,
+      "11560": 87
+    }
+  },
+  "weights": {
+    "base": {
+      "H": 25,
+      "O": 25,
+      "R": 25,
+      "A": 25
+    },
+    "rain": {
+      "H": 30,
+      "O": 20,
+      "R": 40,
+      "A": 10
+    }
+  },
+  "score_params": {
+    "age_lo": 30,
+    "age_span": 36.0,
+    "flood_max": 5.0,
+    "slope_lo": 15.0,
+    "slope_span": 10.8,
+    "bus_lo": 500.0,
+    "bus_span": 177.96,
+    "hosp_lo": 750.0,
+    "hosp_span": 372.64
+  },
+  "cold_date_before": "19800101",
+  "archive": {
+    "per_day_min": 3,
+    "per_day_max": 6,
+    "user_weights": {
+      "11530": 0.5,
+      "11470": 0.22,
+      "11560": 0.28
+    }
+  },
+  "lists": {
+    "weekly_quota": [
+      4,
+      4,
+      4,
+      3
+    ],
+    "size_min": 4,
+    "size_max": 6,
+    "size_weights": [
+      0.1,
+      0.4,
+      0.5
+    ]
+  },
+  "visits": {
+    "check_min_per_bld": 20,
+    "walk_kmh": 4.0,
+    "road_factor_note": "거리는 모두 위경도 직선거리입니다. 도로 이동거리·이동시간이 아닙니다.",
+    "pm_start_share": 0.15,
+    "p_skip_by_order": [
+      0,
+      0,
+      0.015,
+      0.03,
+      0.05,
+      0.09
+    ],
+    "p_absent_base": 0.195,
+    "p_refuse_base": 0.04,
+    "p_hold_base": 0.04,
+    "p_revisit_first": 0.65,
+    "p_revisit_again": 0.45,
+    "_가정": "방문 결과 확률은 시뮬레이션용 가정입니다. 건물마다 숨은 재실 성향(0.55~1.45배), 방문 시각, 건물 나이, 용도에 따라 달라지고 점수로는 정하지 않습니다."
+  },
+  "recommend": {
+    "radius_m": 1000,
+    "high_score": 90,
+    "per_day": 5,
+    "kmeans_backend": "sklearn",
+    "_kmeans_backend_설명": "sklearn = scikit-learn KMeans (실제 추천에 쓰는 구현). builtin = 11월 24일의 직접 구현 (비교용). scikit-learn 이 없으면 멈추고, 다른 구현으로 자동으로 바꾸지 않습니다.",
+    "kmeans_init": "k-means++",
+    "kmeans_n_init": 10,
+    "kmeans_max_iter": 300,
+    "kmeans_random_state": 202611,
+    "_kmeans_설명": "K (군집 수) = 후보 수 ÷ per_day 를 올림한 값. 좌표는 위경도를 미터로 바꿔서 넣습니다."
+  },
+  "leak_check_time": "2026-11-16 00:00:00",
+  "final_snapshot_time": "2026-12-01 00:00:00"
+}

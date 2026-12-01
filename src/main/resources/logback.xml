@@ -9,20 +9,28 @@
         </layout>
     </appender>
 
-    <!-- mapper namespace 별 SQL 로그 (mapper-*.xml 의 namespace 와 같은 이름이어야 찍힘) -->
-    <logger name="mapper-member" level="trace" additivity="false">
+    <!-- mapper namespace 별 SQL 로그 (mapper-*.xml 의 namespace 와 같은 이름이어야 찍힘)
+         debug 로 두는 것 : building · resident(건물 ID · 분석 조건만, 조회 결과 행은 찍히지 않음)
+         info 로 두는 것 : member(로그인 SQL 의 파라미터 = 비밀번호) · archive · field · mobile (메모 · 녹취록 같은 자유 입력 글자가 파라미터로 들어감) -->
+    <logger name="mapper-member" level="info" additivity="false">
         <appender-ref ref="CONSOLE"/>
     </logger>
-    <logger name="mapper-building" level="trace" additivity="false">
+    <logger name="mapper-building" level="debug" additivity="false">
         <appender-ref ref="CONSOLE"/>
     </logger>
-    <logger name="mapper-resident" level="trace" additivity="false">
+    <logger name="mapper-resident" level="debug" additivity="false">
         <appender-ref ref="CONSOLE"/>
     </logger>
-    <logger name="mapper-archive" level="trace" additivity="false">
+    <!-- [개인정보] 인수인계 메모 · 이관 내용 · 보관함 조건이 SQL 파라미터로 들어가므로 SQL 로그를 켜지 않는다 (오류는 GlobalExceptionHandler 가 남김) -->
+    <logger name="mapper-archive" level="info" additivity="false">
         <appender-ref ref="CONSOLE"/>
     </logger>
-    <logger name="mapper-field" level="trace" additivity="false">
+    <!-- [개인정보] 현장 확인 관찰 메모(survey_record.content)가 SQL 파라미터로 들어가므로 SQL 로그를 켜지 않는다 -->
+    <logger name="mapper-field" level="info" additivity="false">
+        <appender-ref ref="CONSOLE"/>
+    </logger>
+    <!-- [녹음 STT] mapper-mobile 은 녹취록 · 메모 글자가 SQL 파라미터로 들어가므로 SQL 로그를 켜지 않는다 (개인정보) -->
+    <logger name="mapper-mobile" level="info" additivity="false">
         <appender-ref ref="CONSOLE"/>
     </logger>
     <logger name="itgeo" level="debug" additivity="false">

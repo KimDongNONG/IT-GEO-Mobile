@@ -1,0 +1,256 @@
+{
+  "request_id": "SIM-FINAL_SIM_YDP",
+  "target_date": "2026-12-01",
+  "start_point": {
+    "name": "영등포구청",
+    "lat": 37.5264,
+    "lng": 126.8962
+  },
+  "options": {
+    "visit_count": 5,
+    "radius_m": 1000,
+    "high_score": 90
+  },
+  "candidates": [
+    {
+      "bld_id": "1930191817594461867600000000",
+      "lat": 37.5178742,
+      "lng": 126.9082326,
+      "saved_score": 83,
+      "saved_raw_score": 50.0,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1935191710354465080100000000",
+      "lat": 37.5207677,
+      "lng": 126.9070159,
+      "saved_score": 83,
+      "saved_raw_score": 50.0,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1948191049294465822600000000",
+      "lat": 37.5214305,
+      "lng": 126.8995371,
+      "saved_score": 83,
+      "saved_raw_score": 50.0,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1949192743364443239900000000",
+      "lat": 37.5010985,
+      "lng": 126.9187229,
+      "saved_score": 82,
+      "saved_raw_score": 58.0,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1956191409024466878000000000",
+      "lat": 37.5223848,
+      "lng": 126.9036051,
+      "saved_score": 83,
+      "saved_raw_score": 50.0,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1958191151734465155800000000",
+      "lat": 37.5208306,
+      "lng": 126.9006967,
+      "saved_score": 82,
+      "saved_raw_score": 58.0,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1960192903004456989500000000",
+      "lat": 37.5134881,
+      "lng": 126.920515,
+      "saved_score": 83,
+      "saved_raw_score": 50.0,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1961191711654461743700000000",
+      "lat": 37.5177616,
+      "lng": 126.9070344,
+      "saved_score": 83,
+      "saved_raw_score": 49.305556,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1961192081084455835000000000",
+      "lat": 37.5124412,
+      "lng": 126.9112195,
+      "saved_score": 83,
+      "saved_raw_score": 49.305556,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1962191120654465214400000000",
+      "lat": 37.5208831,
+      "lng": 126.900345,
+      "saved_score": 82,
+      "saved_raw_score": 56.888889,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1963191484864462763200000000",
+      "lat": 37.5186781,
+      "lng": 126.9044679,
+      "saved_score": 81,
+      "saved_raw_score": 47.916667,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1963192199124458666600000000",
+      "lat": 37.5149934,
+      "lng": 126.9125517,
+      "saved_score": 81,
+      "saved_raw_score": 47.916667,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1963192705144455212900000000",
+      "lat": 37.5118858,
+      "lng": 126.9182788,
+      "saved_score": 81,
+      "saved_raw_score": 47.916667,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1963192823714457916100000000",
+      "lat": 37.5143224,
+      "lng": 126.9196172,
+      "saved_score": 81,
+      "saved_raw_score": 47.916667,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1964191166974465197300000000",
+      "lat": 37.5208682,
+      "lng": 126.900869,
+      "saved_score": 81,
+      "saved_raw_score": 55.777778,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1964191362384479620600000000",
+      "lat": 37.5338653,
+      "lng": 126.9030624,
+      "saved_score": 80,
+      "saved_raw_score": 47.222222,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1968191628414431680900000000",
+      "lat": 37.4906744,
+      "lng": 126.9061273,
+      "saved_score": 85,
+      "saved_raw_score": 61.555556,
+      "absent_count": 1,
+      "revisit_needed": true,
+      "revisit_due": true
+    },
+    {
+      "bld_id": "1968191968834463282900000000",
+      "lat": 37.5191507,
+      "lng": 126.9099417,
+      "saved_score": 83,
+      "saved_raw_score": 49.444444,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1969191468324432122000000000",
+      "lat": 37.4910703,
+      "lng": 126.9043165,
+      "saved_score": 82,
+      "saved_raw_score": 48.75,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1970191565664430116200000000",
+      "lat": 37.489264,
+      "lng": 126.9054195,
+      "saved_score": 81,
+      "saved_raw_score": 48.055556,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1971191591484464895700000000",
+      "lat": 37.5206004,
+      "lng": 126.9056714,
+      "saved_score": 81,
+      "saved_raw_score": 47.361111,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1972191604444437525600000000",
+      "lat": 37.4959402,
+      "lng": 126.9058494,
+      "saved_score": 80,
+      "saved_raw_score": 46.666667,
+      "absent_count": 0,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1974191493184431551500000000",
+      "lat": 37.4905565,
+      "lng": 126.9045982,
+      "saved_score": 83,
+      "saved_raw_score": 58.222222,
+      "absent_count": 1,
+      "revisit_needed": false,
+      "revisit_due": false
+    },
+    {
+      "bld_id": "1981190852174431990900000000",
+      "lat": 37.4909462,
+      "lng": 126.8973495,
+      "saved_score": 80,
+      "saved_raw_score": 54.333333,
+      "absent_count": 1,
+      "revisit_needed": false,
+      "revisit_due": false
+    }
+  ]
+}

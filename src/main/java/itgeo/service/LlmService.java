@@ -62,13 +62,27 @@ public class LlmService {
 	 * temperature 는 낮게 (공문서 문체, 같은 입력이면 비슷한 결과)
 	 */
 	public String chat(String system, String user) {
+		return chat(system, user, null);
+	}
+
+	/**
+	 * 사진을 같이 보내는 호출 (2026-11-30, AI 보고서 사진 판독). images = "data:image/jpeg;base64,..." 목록, 순서 = 프롬프트의 사진 번호.
+	 * OpenAI 형식 멀티모달 메시지 (content 배열 : text + image_url). detail = low (512px 로 줄여 판독, 사진 1장 비용 · 시간을 작게)
+	 */
+	public String chat(String system, String user, List<String> images) {
 		if (!isConfigured()) throw new IllegalStateException("AI 설정이 없습니다. app.properties 의 app.llm.base-url · app.llm.model 을 확인해 주세요.");
 		String url = baseUrl.trim().replaceAll("/+$", "") + "/chat/completions";
 		Map<String, Object> body = new LinkedHashMap<>();
 		body.put("model", model.trim());
-		List<Map<String, String>> msgs = new ArrayList<>();
+		List<Map<String, Object>> msgs = new ArrayList<>();
 		msgs.add(Map.of("role", "system", "content", system));
-		msgs.add(Map.of("role", "user", "content", mask(user)));
+		if (images == null || images.isEmpty()) msgs.add(Map.of("role", "user", "content", mask(user)));
+		else {
+			List<Map<String, Object>> parts = new ArrayList<>();
+			parts.add(Map.of("type", "text", "text", mask(user)));
+			for (String img : images) parts.add(Map.of("type", "image_url", "image_url", Map.of("url", img, "detail", "low")));
+			msgs.add(Map.of("role", "user", "content", parts));
+		}
 		body.put("messages", msgs);
 		body.put("temperature", 0.2);
 
@@ -88,7 +102,7 @@ public class LlmService {
 			throw new IllegalStateException("AI 서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.");
 		}
 		if (res.statusCode() / 100 != 2) {
-			log.warn("LLM HTTP {} : {}", res.statusCode(), res.body() == null ? "" : res.body().substring(0, Math.min(300, res.body().length())));
+			log.warn("LLM HTTP {} : {}", res.statusCode(), errorCode(res.body()));   // 응답 본문은 남기지 않는다 (오류 코드만)
 			throw new IllegalStateException("AI 서버가 요청을 처리하지 못했습니다. (HTTP " + res.statusCode() + ")");
 		}
 		try {
@@ -119,6 +133,17 @@ public class LlmService {
 			return JSON.readTree(text.substring(a, b + 1));
 		} catch (Exception e) {
 			return null;
+		}
+	}
+
+	/** OpenAI 형식 오류 본문 → "code / type" (본문 전체는 로그에 남기지 않는다) */
+	static String errorCode(String body) {
+		if (body == null || body.isBlank()) return "-";
+		try {
+			com.fasterxml.jackson.databind.JsonNode e = new com.fasterxml.jackson.databind.ObjectMapper().readTree(body).path("error");
+			return e.path("code").asText("-") + " / " + e.path("type").asText("-");
+		} catch (Exception ex) {
+			return "(JSON 아님, " + body.length() + "자)";
 		}
 	}
 }

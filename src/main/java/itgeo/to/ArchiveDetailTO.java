@@ -22,12 +22,18 @@ public class ArchiveDetailTO {
 	private List<MemoTO> memos = new ArrayList<>();
 
 	// 요약
-	private int checkCnt;            // 확인 횟수
+	private int checkCnt;            // 조사 기록 수 (방문 결과와 상관없음)
+	private String outcome;          // 내 리스트 기준 이 건물의 현재 상태 코드 (mapper-status.outcome)
 	private String lastCheckedAt;    // 최근 확인일
 	private String lastUserNm;       // 담당자 (최근 방문자)
 	private String lastRankNm;
 	private int scoreAdj;            // 점수 보정 합
 	private String transferDept;     // "주택과 점검 요청" (최근)
+
+	/** 확인 완료인지. 조사 기록이 있어도 부재 · 거부 · 보류로 끝났으면 false */
+	public boolean isCheckDone() { return itgeo.common.VisitOutcome.isDone(outcome); }
+	/** 상단 배지 글자 ("확인 완료" · "부재 · 재방문 필요" …). 내 리스트에 남긴 기록이 없으면 "" */
+	public String getOutcomeLabel() { return itgeo.common.VisitOutcome.labelOf(outcome); }
 
 	/** AI 보고서 기간 : 현장조사이력 중 가장 오래된 날 yyyy-MM-dd (records 는 최근이 위), 기록이 없으면 "" */
 	public String getReportFrom() {
@@ -40,7 +46,7 @@ public class ArchiveDetailTO {
 
 	/** 저장 점수 (보관함에 없으면 현재 점수) */
 	public int getSavedScore() {
-		return factor != null && factor.getVulnerabilityScore() != null ? factor.getVulnerabilityScore() : building.getScore();
+		return factor != null && factor.getVulnerabilityScore() != null ? factor.getVulnerabilityScore() : building.getDisplayScore() != null ? building.getDisplayScore() : (int) Math.round(building.getScore());   // 모델 B = 환산 점수 버림 정수
 	}
 	public int getAdjustedScore() { return getSavedScore() + scoreAdj; }
 	public String getAdjText() { return (scoreAdj >= 0 ? "+" : "") + scoreAdj; }

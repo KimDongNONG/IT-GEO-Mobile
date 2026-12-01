@@ -1,0 +1,156 @@
+{
+  "request_id": "SIM-FINAL_SIM_YANG",
+  "target_date": "2026-12-01",
+  "algorithm": {
+    "name": "scikit-learn K-means 공간 군집화 + 방문 이력을 활용한 규칙 기반 우선순위 선정",
+    "kmeans": {
+      "library": "scikit-learn",
+      "init": "k-means++",
+      "n_init": 10,
+      "max_iter": 300,
+      "random_state": 202611,
+      "cluster_count_rule": "후보 수 ÷ 5 올림",
+      "input": "위경도를 미터 좌표로 바꾼 값 (좌표만 사용)"
+    },
+    "rules": {
+      "radius_m": 1000.0,
+      "high_score": 90,
+      "priority": "재방문할 때가 됨 → 부재 이력 → 저장 점수 → 계산 점수 → bld_id"
+    },
+    "versions": {
+      "python": "3.13.18",
+      "scikit-learn": "1.9.1",
+      "numpy": "2.5.3"
+    }
+  },
+  "candidate_count": 15,
+  "visit_count": 5,
+  "clustering": {
+    "cluster_count": 3,
+    "inertia_m2": 3907289.6,
+    "iterations": 2,
+    "clusters": [
+      {
+        "cluster_id": 1,
+        "size": 4,
+        "center_lat": 37.533283,
+        "center_lng": 126.833128,
+        "bld_ids": [
+          "1973185109234485292700000000",
+          "1977185032064475014800000000",
+          "1978185361374475004000000000",
+          "1990185221274480937100000000"
+        ]
+      },
+      {
+        "cluster_id": 2,
+        "size": 8,
+        "center_lat": 37.521864,
+        "center_lng": 126.845984,
+        "bld_ids": [
+          "1977187177874466708700000000",
+          "1979185958554463974700000000",
+          "1979186007294464319800000000",
+          "1980186173464471217600000000",
+          "1983186583184460754300000000",
+          "1987186013594470731000000000",
+          "1991186002744470981800000000",
+          "2000186605374462257400000000"
+        ]
+      },
+      {
+        "cluster_id": 3,
+        "size": 3,
+        "center_lat": 37.537494,
+        "center_lng": 126.867775,
+        "bld_ids": [
+          "1990188665024488133600000000",
+          "1991188043484481416400000000",
+          "1994188023674481508900000000"
+        ]
+      }
+    ]
+  },
+  "recommendations": [
+    {
+      "visit_order": 1,
+      "bld_id": "1983186583184460754300000000",
+      "lat": 37.5168095,
+      "lng": 126.8490254,
+      "cluster_id": 2,
+      "priority_rank": 3,
+      "saved_score": 93,
+      "absent_count": 0,
+      "revisit_due": false,
+      "pick_step": "C2 반경 안 우선",
+      "reason": "1순위에서 직선 0.15km, 저장 점수 93점",
+      "straight_km_from_previous": 1.533
+    },
+    {
+      "visit_order": 2,
+      "bld_id": "2000186605374462257400000000",
+      "lat": 37.5181641,
+      "lng": 126.8492737,
+      "cluster_id": 2,
+      "priority_rank": 1,
+      "saved_score": 84,
+      "absent_count": 1,
+      "revisit_due": true,
+      "pick_step": "C1 1순위 고정",
+      "reason": "우선순위 1위 (재방문할 때가 됨, 부재 1회, 저장 점수 84점)",
+      "straight_km_from_previous": 0.152
+    },
+    {
+      "visit_order": 3,
+      "bld_id": "1980186173464471217600000000",
+      "lat": 37.5262308,
+      "lng": 126.8443711,
+      "cluster_id": 2,
+      "priority_rank": 2,
+      "saved_score": 80,
+      "absent_count": 1,
+      "revisit_due": false,
+      "pick_step": "C2 반경 안 우선",
+      "reason": "1순위에서 직선 1.00km, 부재 1회, 저장 점수 80점",
+      "straight_km_from_previous": 0.996
+    },
+    {
+      "visit_order": 4,
+      "bld_id": "1987186013594470731000000000",
+      "lat": 37.5257899,
+      "lng": 126.8425634,
+      "cluster_id": 2,
+      "priority_rank": 10,
+      "saved_score": 82,
+      "absent_count": 0,
+      "revisit_due": false,
+      "pick_step": "C3 같은 군집",
+      "reason": "1순위와 같은 군집(2번), 우선순위 10위, 직선 1.03km",
+      "straight_km_from_previous": 0.167
+    },
+    {
+      "visit_order": 5,
+      "bld_id": "1991186002744470981800000000",
+      "lat": 37.5260158,
+      "lng": 126.8424402,
+      "cluster_id": 2,
+      "priority_rank": 8,
+      "saved_score": 83,
+      "absent_count": 0,
+      "revisit_due": false,
+      "pick_step": "C3 같은 군집",
+      "reason": "1순위와 같은 군집(2번), 우선순위 8위, 직선 1.06km",
+      "straight_km_from_previous": 0.027
+    }
+  ],
+  "route": {
+    "start_point": {
+      "name": "양천구청",
+      "lat": 37.517,
+      "lng": 126.8664
+    },
+    "straight_km_total": 2.875,
+    "distance_basis": "위경도 직선거리 (도로 거리·이동시간 아님)"
+  },
+  "warnings": []
+}

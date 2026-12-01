@@ -45,6 +45,54 @@ public class RecordTO {
 	private List<String> supports = new ArrayList<>();            // 필요한 지원
 	private List<PhotoTO> photos = new ArrayList<>();             // 현장 사진
 	private String transcript;                                    // 녹취록 (survey_record_detail.transcript, 없으면 null)
+	private String transcriptStatus;                              // [녹음 STT] null 녹음 없음 / QUEUED / PROCESSING / DONE / FAILED
+	private String transcriptError;                               // FAILED 이유 코드
+	private String transcriptLang;                                // Whisper 판정 언어 (korean …)
+	private String transcriptModel;                               // 실제로 쓴 변환 모델
+	private Boolean transcriptTruncated;                          // 앞부분만 저장됨
+	private String transcribedAt;                                 // 변환 완료 yyyy-MM-dd HH:mm
+
+	/** 05 화면 · 보고서용 녹음 상태 : NONE / QUEUED / PROCESSING / DONE / FAILED (예전 방식 녹취록만 있으면 DONE). DB 값 그대로 */
+	public String getVoiceState() {
+		if (transcriptStatus != null) return transcriptStatus;
+		return transcript != null && !transcript.isBlank() ? "DONE" : "NONE";
+	}
+	/** FAILED 이유 → 화면 문구 */
+	public String getVoiceErrorText() {
+		if (transcriptError == null) return "변환 오류";
+		switch (transcriptError) {
+		case "STT_EMPTY": return "음성이 인식되지 않음";
+		case "STT_REJECTED": return "파일을 변환할 수 없음";
+		case "SERVER_RESTART": return "서버 재시작으로 중단";
+		case "STALE": return "변환이 시간 안에 끝나지 않음";
+		case "QUEUE_FULL": return "변환 대기열이 가득 참";
+		case "SAVE_FAILED": return "서버 저장 오류";
+		default: return "변환 오류";
+		}
+	}
+	/** 최대 글자 수를 넘어 앞부분만 저장된 녹취록 */
+	public boolean isVoiceTruncated() {
+		return Boolean.TRUE.equals(transcriptTruncated);
+	}
+
+	/** 대기 · 변환 중 (보고서 생성을 막는 상태) */
+	public boolean isVoiceBusy() {
+		return "QUEUED".equals(transcriptStatus) || "PROCESSING".equals(transcriptStatus);
+	}
+
+	/** 한국어가 아니면 화면에 언어를 표시 */
+	public String getVoiceLangText() {
+		if (transcriptLang == null || "korean".equals(transcriptLang)) return null;
+		switch (transcriptLang) {
+		case "english": return "영어";
+		case "chinese": return "중국어";
+		case "vietnamese": return "베트남어";
+		case "japanese": return "일본어";
+		case "russian": return "러시아어";
+		case "thai": return "태국어";
+		default: return transcriptLang;
+		}
+	}
 
 	/** 웹 타임라인용 "건물 주변 3 · 침수 흔적·배수 4 …" */
 	public String getScoreText() {

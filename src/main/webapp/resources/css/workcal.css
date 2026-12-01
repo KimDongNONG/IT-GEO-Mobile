@@ -16,45 +16,88 @@
 .st-done  { --st: #4a8fe0; }
 .wc-legend i, .wc-row .dot { background: var(--st); }
 
-/* 본문 : 달력 | 오른쪽 패널 */
-.wc-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
-@media (max-width: 1100px) { .wc-grid { grid-template-columns: 1fr; } }
+/* 한 화면에 딱 맞게 (revision112721 2-9) : .page-scroll(헤더 아래 남은 높이) 안을 세로 flex 로. 제목 줄 아래 .wc-grid 가 나머지를 다 쓴다.
+   창이 너무 작으면 .wc-grid min-height 아래로는 안 줄이고 그때만 본문이 스크롤 */
+.wc-page { display: flex; flex-direction: column; padding-bottom: 20px; }
+.wc-page .wc-head { flex: none; }
 
-/* 한 달 달력 */
-.wc-calendar { margin: 0; padding: 0; overflow: hidden; }
+/* 본문 : 달력 | 오른쪽 패널. 줄 하나가 남은 높이 전부 */
+.wc-grid { flex: 1 1 auto; min-height: 560px; display: grid; grid-template-columns: minmax(0, 1fr) 360px; grid-template-rows: minmax(0, 1fr); gap: 16px; align-items: stretch; }
+@media (max-width: 1100px) {
+  .wc-page { display: block; }
+  .wc-grid { grid-template-columns: 1fr; grid-template-rows: none; min-height: 0; }
+}
+
+/* 한 달 달력 : FullCalendar height '100%' + expandRows 로 주 줄이 남은 높이를 나눠 갖는다 (calendar.jsp) */
+.wc-calendar { margin: 0; padding: 0; overflow: hidden; min-height: 0; }
 .wc-calendar .fc-scrollgrid { border-radius: var(--radius); }
-.wc-calendar .fc-daygrid-day-frame { min-height: 104px; }
+.wc-calendar .fc-daygrid-day-frame { min-height: 0; }     /* 공용 84px 를 풀어야 6주 달도 남은 높이 안에 들어간다 */
+@media (max-width: 1100px) { .wc-calendar .fc-daygrid-day-frame { min-height: 104px; } }
 .wc-calendar .fc-daygrid-day-top { flex-direction: row; padding: 6px 8px 2px; }
 .wc-calendar .fc-day-other .fc-daygrid-day-number { opacity: .35; }
 .wc-calendar .fc-day-today .fc-daygrid-day-number { background: var(--primary); color: #fff !important; border-radius: 50%; width: 24px; height: 24px; display: grid; place-items: center; padding: 0; }
 .wc-calendar td.fc-day-today { background: var(--bg-panel) !important; }
-.wc-calendar .fc-daygrid-day { cursor: pointer; }
-.wc-calendar .fc-daygrid-day.wc-sel { box-shadow: inset 0 0 0 2px var(--primary); background: rgba(59, 130, 246, .08) !important; }
+.wc-calendar .fc-daygrid-day { cursor: pointer; }          /* 마우스만 올리면 아무 변화 없음 */
+/* 누른 칸 : 파란 실선 테두리 + 칸 가득 옅은 파랑 + 가운데 동그란 + (점선 없음). + 를 누른 뒤(.wc-pick)는 실선 테두리만 */
+.wc-calendar .fc-daygrid-day.wc-sel { position: relative; box-shadow: inset 0 0 0 2px var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent) !important; }
+.wc-calendar .fc-daygrid-day.wc-sel.wc-pick { background: var(--bg-panel) !important; }
+.wc-plus { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5;
+  width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center;
+  background: var(--primary); color: #fff; font-size: 22px; font-weight: 500; line-height: 1; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, .25); }
+.wc-plus:hover { background: var(--primary-h, var(--primary)); }
 /* 일정 막대 : 어두운 바탕 + 왼쪽 상태 색 줄 */
 .wc-calendar .fc-event { background: rgba(255, 255, 255, .06) !important; border: 0 !important; border-left: 3px solid var(--st, var(--primary)) !important; border-radius: 3px; padding: 2px 6px; margin: 1px 6px 2px !important; }
 .wc-calendar .fc-event.st-todo  { background: rgba(63, 185, 80, .14) !important; }
 .wc-calendar .fc-event.st-doing { background: rgba(240, 166, 58, .16) !important; }
 .wc-calendar .fc-event.st-done  { background: rgba(74, 143, 224, .16) !important; }
+/* 체크 목록에서 고른 리스트 미리보기 : 옅은 파랑 막대 (점선 없음, 저장 전이라 흐리게) */
+.wc-calendar .fc-event.wc-preview { background: color-mix(in srgb, var(--primary) 12%, transparent) !important; border-left-color: color-mix(in srgb, var(--primary) 55%, transparent) !important; opacity: .7; cursor: default; }
 .wc-calendar .fc-event .fc-event-title, .wc-calendar .fc-event .fc-event-main { color: var(--text) !important; font-size: 12px; overflow: hidden; text-overflow: ellipsis; }
 .wc-calendar .fc-daygrid-more-link { font-size: 11px; color: var(--text-2); margin-left: 8px; }
 
 /* 일정 막대 오른쪽 × (pages_calendar.css .fc-x 모양 그대로, 막대 안쪽 여백만 넓힘) */
 .wc-calendar .fc-event.fc-daygrid-event { position: relative; padding-right: 20px; }
 .wc-calendar .fc-x { color: var(--text-2); }
-.wc-calendar .fc-x:hover { color: var(--danger, #e5484d); }
+.wc-calendar .fc-x:hover { color: var(--primary); }
 
-/* 오른쪽 : 위 = 고른 날짜, 아래 = 내 현장 확인 리스트.
-   본문(.page-scroll)이 내부 스크롤이라, 오른쪽 칸은 위에 붙여 두고(sticky) 리스트가 늘면 칸 안에서만 스크롤한다.
-   달력이 늘 보이므로 아래쪽 리스트를 끌어 달력 날짜에 바로 놓을 수 있다 */
-.wc-side-col { display: flex; flex-direction: column; gap: 16px; min-width: 0;
-  position: sticky; top: 16px; max-height: calc(100vh - var(--header-h) - 96px); overflow-y: auto; overscroll-behavior: contain; }   /* 96px = 위 여백 24 + 제목 줄 48 + 아래 24 */
-.wc-side-col > .wc-side { flex: none; }
-@media (max-width: 1100px) { .wc-side-col { position: static; max-height: none; overflow: visible; } }
-.wc-side { background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.wc-side-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--line-soft); }
+/* 달력 안에서 일정 막대를 끌어 옮길 때 따라다니는 막대 (FullCalendar 가 만드는 mirror) */
+.fc-event-mirror, .fc-event-dragging { box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
+
+/* 오른쪽 : 위 = 고른 날짜(칸 높이의 42% 까지, 내용만큼), 아래 = 내 현장 확인 리스트(나머지 전부).
+   스크롤 대신 페이지 번호로 넘긴다 : 한 페이지 개수는 calendar.jsp fillPaged 가 칸 높이 ÷ 카드 높이로 계산 */
+.wc-side-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; overflow: hidden; }
+@media (max-width: 1100px) { .wc-side-col { overflow: visible; } }
+.wc-side { display: flex; flex-direction: column; min-height: 0; background: var(--bg-panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.wc-side.wc-day { flex: 0 1 auto; max-height: 42%; }      /* 42% = calendar.jsp renderSide 의 dayAvail 과 같은 값 */
+.wc-side.wc-all { flex: 1 1 0; }
+@media (max-width: 1100px) { .wc-side.wc-day { max-height: none; } .wc-side.wc-all { flex: none; } }
+.wc-side-head { flex: none; padding: 14px 16px 12px; border-bottom: 1px solid var(--line-soft); }
 .wc-side-head h3 { margin: 0; font-size: 16px; }
 .wc-side-head small { display: block; margin-top: 3px; font-size: 12px; color: var(--text-2); line-height: 1.5; }
 .wc-all-cnt { margin-left: 4px; font-size: 13px; color: var(--primary); }
+/* 카드 목록 칸 : 페이지 안 카드만. 펼친 건물 목록이 칸보다 길 때만 칸 안에서 스크롤 */
+.wc-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.wc-all .wc-body { flex: 1 1 0; }
+@media (max-width: 1100px) { .wc-all .wc-body { flex: none; } }
+/* 페이지 번호 ‹ 1 2 3 › (높이 40px = calendar.jsp PAGER_H) */
+.wc-pager { display: none; flex: none; height: 40px; align-items: center; justify-content: center; gap: 4px; border-top: 1px solid var(--line-soft); }
+.wc-pg { min-width: 28px; height: 28px; padding: 0 6px; border: 0; border-radius: var(--radius); background: none; color: var(--text-2); font-size: 13px; cursor: pointer; }
+.wc-pg:hover:not(:disabled):not(.on) { background: var(--bg-hover); color: var(--text); }
+.wc-pg.on { background: var(--primary); color: #fff; font-weight: 600; }
+.wc-pg:disabled { opacity: .35; cursor: default; }
+.wc-pg-gap { color: var(--text-3, #777); font-size: 13px; padding: 0 2px; }
+
+/* 체크 목록 (+ 를 누른 뒤, .wc-all.picking) : 제목 · 안내가 바뀌고 맨 아래 "N개 선택 · [취소] [저장]" */
+.wc-all .wc-picking, .wc-all.picking .wc-normal { display: none; }
+.wc-all.picking h3.wc-picking, .wc-all.picking small.wc-picking { display: block; }
+.wc-pick-card .wc-row { cursor: pointer; }
+.wc-chk { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.wc-pick-card.wc-already .wc-row { opacity: .45; cursor: default; }
+.wc-pick-card.wc-already .wc-chk { cursor: default; }
+.wc-pick-foot { display: none; flex: none; align-items: center; gap: 8px; padding: 10px 12px 10px 16px; border-top: 1px solid var(--line); background: var(--bg-card); }
+.wc-all.picking .wc-pick-foot { display: flex; }
+.wc-pick-foot .n { margin-right: auto; font-size: 13px; color: var(--text-2); }
+.wc-pick-foot .n b { color: var(--primary); font-size: 15px; margin-right: 1px; }
 
 /* 리스트 카드 : 머리 줄 + 접히는 건물 목록 */
 .wc-card { border-bottom: 1px solid var(--line-soft); }
@@ -62,36 +105,13 @@
 /* flex 로 줄을 세운다 (칸 수를 정하는 grid 는 calendar.jsp 와 css 버전이 어긋나면 글자가 세로로 깨져서). 제목(.tx)만 남는 폭을 다 쓴다 */
 .wc-row { display: flex; align-items: center; gap: 10px; padding: 11px 16px 11px 12px; cursor: pointer; }
 .wc-row:hover, .wc-card.open .wc-row { background: var(--bg-card); }
-.wc-side .wc-row { cursor: grab; }                      /* 위 · 아래 리스트 모두 달력으로 끌 수 있다 */
 .wc-row .dot { flex: none; width: 7px; height: 7px; border-radius: 50%; }
-/* ⠿ 손잡이 : 점 6개(2줄 × 3칸). 끌기 손잡이로 가장 흔히 쓰는 모양.
-   평소에도 회색 칸으로 보이고, 줄에 마우스를 올리면 파란 칸 + 점으로 "여기를 잡는다" 를 보여 준다 */
-.wc-grip { flex: none; box-sizing: border-box; width: 22px; height: 30px; padding: 6px 5px; margin-left: -4px;
-  border-radius: 6px; border: 1px solid var(--line); background-color: var(--bg-panel); color: var(--text-2);
-  background-image: radial-gradient(circle, currentColor 1.6px, transparent 1.9px);
-  background-size: 6px 6px; background-origin: content-box; background-clip: content-box; background-repeat: repeat;
-  cursor: grab; transition: background-color .15s, border-color .15s, color .15s, transform .15s; }
-.wc-row:hover .wc-grip { color: var(--primary); border-color: var(--primary);
-  background-color: color-mix(in srgb, var(--primary) 10%, var(--bg-panel)); }
-.wc-grip:hover { transform: scale(1.08); }
-.wc-grip:active, body.wc-dragging .wc-grip { cursor: grabbing; }
-/* 줄에 마우스를 올리면 왼쪽에 파란 띠 → 줄 전체를 잡을 수 있다는 표시 */
-.wc-side .wc-row { box-shadow: inset 3px 0 0 transparent; transition: box-shadow .15s, background .15s; }
-.wc-side .wc-row:hover { box-shadow: inset 3px 0 0 var(--primary); }
-
-/* 끄는 중 : 잡은 카드는 흐리게, 달력 날짜 칸은 점선으로 "여기에 놓으세요" 표시, 마우스 아래 칸은 진하게 */
-body.wc-dragging, body.wc-dragging * { cursor: grabbing !important; }
-body.wc-dragging .wc-card.wc-src { opacity: .45; }
-body.wc-dragging .wc-calendar .fc-daygrid-day { outline: 1px dashed color-mix(in srgb, var(--primary) 45%, transparent); outline-offset: -3px; }
-body.wc-dragging .wc-calendar .fc-daygrid-day:hover { background: color-mix(in srgb, var(--primary) 14%, transparent) !important; outline: 2px solid var(--primary); }
-/* 달력 위를 따라다니는 막대 (FullCalendar 가 만드는 mirror) */
-.fc-event-mirror, .fc-event-dragging { box-shadow: 0 6px 16px rgba(0, 0, 0, .18); }
 .wc-row .tx { flex: 1 1 auto; min-width: 0; }
 .wc-row .tx b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .wc-row .tx small { font-size: 12px; color: var(--text-2); }
 .wc-row .rt { flex: none; display: flex; align-items: center; gap: 6px; }
 .wc-row .acts { display: flex; gap: 6px; }                /* 수정 · 빼기는 늘 보인다 (마우스 올림과 상관없이) */
-.wc-row .wc-del { color: var(--danger, #e5484d); }
+.wc-row .wc-del { color: var(--primary); }
 .st-badge { font-size: 11px; padding: 3px 7px; border-radius: 3px; color: var(--st); background: color-mix(in srgb, var(--st) 16%, transparent); white-space: nowrap; }
 
 /* 펼침 화살표 (현장 확인 리스트 카드와 같은 CSS 화살표) */
@@ -110,6 +130,6 @@ body.wc-dragging .wc-calendar .fc-daygrid-day:hover { background: color-mix(in s
 .wc-b .tx b { display: block; font-size: 13.5px; font-weight: 600; }
 .wc-b .tx small { font-size: 12px; color: var(--text-2); }
 .wc-b .sc { text-align: right; flex: 0 0 auto; }
-.wc-b .sc b { display: block; font-size: 16px; font-weight: 700; color: #f05252; }
+.wc-b .sc b { display: block; font-size: 16px; font-weight: 700; color: var(--primary); }   /* 빨간색 안 씀 (2-13) */
 .wc-b .sc small { font-size: 11px; color: var(--text-3, #777); }
 .wc-empty { padding: 16px; font-size: 13px; color: var(--text-2); line-height: 1.5; }
