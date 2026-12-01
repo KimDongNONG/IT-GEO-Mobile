@@ -42,6 +42,7 @@
   --tabbar-h: 76px;
   --actionbar-h: 92px;
   --safe-top: env(safe-area-inset-top, 0px);
+  --top: max(var(--safe-top), 40px);   /* 화면 위쪽 기준 (모든 화면 · 긴급신고 버튼). 홈은 Home.css, 연결 알림이 뜨면 NetBanner.css 가 바꾼다 */
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --font: 'Noto Sans KR', system-ui, -apple-system, sans-serif;
 }

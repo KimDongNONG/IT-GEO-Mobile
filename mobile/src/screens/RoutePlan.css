@@ -12,7 +12,7 @@
 .rt__map .rmap__chip { display: none; }
 
 .rt__top {
-  position: absolute; z-index: 5; left: 0; right: 0; top: calc(max(var(--safe-top), 40px) + 8px);   /* 오른쪽 위 SOS 자리는 비움 */
+  position: absolute; z-index: 5; left: 0; right: 0; top: calc(var(--top) + 8px);   /* 오른쪽 위 SOS 자리는 비움 */
   display: flex; align-items: center; gap: 8px; padding: 0 calc(16px + var(--sos-space)) 0 16px;
 }
 .rt__fab {

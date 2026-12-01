@@ -4,7 +4,7 @@
 
 .sos {
   position: fixed; z-index: 70;
-  top: max(var(--safe-top), 40px);
+  top: var(--top);
   right: max(12px, calc((100vw - 480px) / 2 + 12px));
   width: var(--sos-size); height: var(--sos-size); border-radius: 50%;
   display: grid; place-items: center;
@@ -16,7 +16,7 @@
 }
 .sos:active { transform: scale(0.94); }
 /* 저장 완료 화면 : 오른쪽 위 X(높이 40) 바로 아래 */
-.sos--below { top: calc(max(var(--safe-top), 40px) + 54px); }
+.sos--below { top: calc(var(--top) + 54px); }
 /* 꾸욱 눌러 옮기는 중 : 살짝 키워서 들린 느낌 */
 .sos.is-dragging { transform: scale(1.15); box-shadow: 0 10px 24px rgba(229, 72, 77, 0.45), 0 4px 10px rgba(16, 24, 40, 0.2); }
 

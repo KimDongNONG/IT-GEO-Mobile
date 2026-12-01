@@ -1,6 +1,5 @@
 /* ---------- 화면 틀 ---------- */
 .screen {
-  --top: max(var(--safe-top), 40px);
   position: relative;
   min-height: 100vh;
   padding: calc(var(--top) + 12px) var(--gutter) 24px;
