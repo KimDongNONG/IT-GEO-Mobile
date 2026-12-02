@@ -47,20 +47,22 @@ public class DashboardRESTController {
 		return weatherService.getWeather(m.isGuUser() ? m.getSggCd() : null);
 	}
 
-	/** GET api/dashboard/schedule.do?date=yyyy-MM-dd : 그날 일정 (읽기 전용) */
+	/** GET api/dashboard/schedule.do?date=yyyy-MM-dd[&gu=] : 그날 일정 (읽기 전용). gu 는 현황관리 계정(demo)이 고른 구 (구청 계정은 무시) */
 	@GetMapping(value = "api/dashboard/schedule.do", produces = "application/json;charset=UTF-8")
-	public Map<String, Object> schedule(@RequestParam(value = "date", required = false) String date, HttpSession session) {
-		List<ScheduleTO> list = dashboardService.getSchedules(me(session), date);
+	public Map<String, Object> schedule(@RequestParam(value = "date", required = false) String date,
+			@RequestParam(value = "gu", required = false) String gu, HttpSession session) {
+		List<ScheduleTO> list = dashboardService.getSchedules(me(session), date, gu);
 		Map<String, Object> out = new HashMap<>();
 		out.put("ok", true);
 		out.put("list", list);
 		return out;
 	}
 
-	/** GET api/dashboard/schedule-marks.do?ym=yyyy-MM : 달력 날짜별 일정 수 */
+	/** GET api/dashboard/schedule-marks.do?ym=yyyy-MM[&gu=] : 달력 날짜별 일정 수 */
 	@GetMapping(value = "api/dashboard/schedule-marks.do", produces = "application/json;charset=UTF-8")
-	public Map<String, Object> marks(@RequestParam(value = "ym", required = false) String ym, HttpSession session) {
-		List<DashboardTO.DayMarkTO> list = dashboardService.getScheduleMarks(me(session), ym);
+	public Map<String, Object> marks(@RequestParam(value = "ym", required = false) String ym,
+			@RequestParam(value = "gu", required = false) String gu, HttpSession session) {
+		List<DashboardTO.DayMarkTO> list = dashboardService.getScheduleMarks(me(session), ym, gu);
 		Map<String, Object> out = new HashMap<>();
 		out.put("ok", true);
 		out.put("list", list);

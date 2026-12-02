@@ -28,8 +28,8 @@
   <%-- 필터 (구청 계정은 구 선택칸이 소속 구로 잠김 : ArchiveController 가 gu 를 강제) --%>
   <c:set var="lockGu" value="${sessionScope.loginMember.sggCd}"/>
   <form class="filter-bar" method="get" action="${ctx}/archive.do" id="filterForm">
-    <input type="hidden" name="status" value="${st}">
-    <input type="hidden" name="sort" id="sortField" value="${empty criteria.sort ? 'score' : criteria.sort}">
+    <input type="hidden" name="status" value="${fn:escapeXml(st)}">
+    <input type="hidden" name="sort" id="sortField" value="${fn:escapeXml(empty criteria.sort ? 'score' : criteria.sort)}">
     <select class="field" name="gu" id="selGu" ${not empty lockGu ? 'disabled title="소속 구로 고정됩니다"' : ''}>
       <c:if test="${empty lockGu}"><option value="">전체 구</option></c:if>
       <option value="11530" ${criteria.gu == '11530' ? 'selected' : ''}>구로구</option>
@@ -121,7 +121,7 @@
           <input type="date" class="field" name="savedTo" value="<c:out value='${criteria.savedTo}'/>">
         </div></div>
       <div class="fd-foot">
-        <a class="btn btn-line btn-sm" href="${ctx}/archive.do?status=${st}&gu=${criteria.gu}&sort=${criteria.sort}">초기화</a>
+        <a class="btn btn-line btn-sm" href="${ctx}/archive.do?status=${fn:escapeXml(st)}&gu=${fn:escapeXml(criteria.gu)}&sort=${fn:escapeXml(criteria.sort)}">초기화</a>
         <button type="submit" class="btn btn-primary btn-sm">필터 적용</button>
       </div>
     </div>
@@ -144,11 +144,14 @@
   </div>
 
   <%-- 목록 --%>
+  <%-- 2026-12-01 : 표를 그리기 전에 숨김 표시 → archive.js fitRows 가 줄 수가 맞으면 보이고, 다시 받아야 하면 숨긴 채 넘어간다 (잘못된 줄 수 화면이 비치지 않게). pages.css .arc-fitting --%>
+  <script>document.documentElement.classList.add('arc-fitting');</script>
   <table class="tbl" id="archiveTbl" data-size="${page.size}" data-page="${page.page}" data-rows="${fn:length(page.list)}" data-total="${page.total}">
     <thead><tr>
       <th class="chk-cell"><label title="전체 선택"><input type="checkbox" id="chkAll"></label></th>
-      <th>건물명 / 주소</th><th style="width:96px">구분</th><th>취약 요인</th><th style="width:130px">취약도</th><th style="width:110px">우선순위(추정)</th>
-      <th style="width:105px">상태</th><th style="width:90px">저장일</th><th style="width:140px"></th>
+      <%-- 2026-12-01 : 칸 너비 고정 (pages.css #archiveTbl table-layout:fixed). 너비 없는 두 칸(건물명 / 주소 · 취약 요인)은 남는 폭을 나눠 갖고, 넘치는 글은 한 줄 "…" + 마우스 올리면 전체 --%>
+      <th>건물명 / 주소</th><th style="width:96px">구분</th><th>취약 요인</th><th style="width:160px">취약도</th><th style="width:110px">우선순위(추정)</th>
+      <th style="width:125px">상태</th><th style="width:90px">저장일</th><th style="width:150px"></th>
     </tr></thead>
     <tbody>
     <%-- 행 클릭 → archivedetail.do?bldId= (05 건물 확인 이력) --%>
@@ -156,9 +159,11 @@
       <c:set var="shortAddr" value="${fn:replace(fn:replace(r.addr, '서울특별시 ', ''), ' ', ' ')}"/>
       <tr data-id="${r.bldId}" data-factor="${r.factorId}" title="클릭하면 건물 확인 이력으로">
         <td class="chk-cell"><label><input type="checkbox" class="rowChk" value="${r.factorId}"></label></td>
-        <td><div class="name"><c:out value="${fn:substringAfter(shortAddr, '구 ')}"/> <c:out value="${empty r.bldNm ? r.useNm : r.bldNm}"/></div><div class="addr"><c:out value="${r.addr}"/></div></td>
+        <c:set var="nameTxt" value="${fn:substringAfter(shortAddr, '구 ')} ${empty r.bldNm ? r.useNm : r.bldNm}"/>
+        <c:set var="factorTxt" value="${empty r.factorText ? '-' : r.factorText}${r.vulnHhCnt > 0 ? ' · 취약 가구 ' += r.vulnHhCnt : ''}"/>
+        <td><div class="name ell" title="<c:out value='${nameTxt}'/>"><c:out value="${nameTxt}"/></div><div class="addr ell" title="<c:out value='${r.addr}'/>"><c:out value="${r.addr}"/></div></td>
         <td><span class="badge scen scen-${r.scenKey}" title="<c:out value='${r.scenTitle}'/>"><c:out value="${r.scenLabel}"/></span></td>
-        <td><c:out value="${empty r.factorText ? '-' : r.factorText}"/><c:if test="${r.vulnHhCnt > 0}"> <small class="muted">· 취약 가구 ${r.vulnHhCnt}</small></c:if></td>
+        <td><div class="ell" title="<c:out value='${factorTxt}'/>"><c:out value="${empty r.factorText ? '-' : r.factorText}"/><c:if test="${r.vulnHhCnt > 0}"> <small class="muted">· 취약 가구 ${r.vulnHhCnt}</small></c:if></div></td>
         <%-- 점수 색 = 지도 핀 구간 색 (map-config.js LEVELS : 80 / 60 / 40) --%>
         <td><span class="score-bar ${r.score >= 80 ? 'lv-red' : r.score >= 60 ? 'lv-orange' : r.score >= 40 ? 'lv-yellow' : 'lv-green'}"><i><b style="width:${r.score}%"></b></i><span>${r.score}</span></span><%-- 2026-11-30 다예 : 점수 옆 "원점수" · "B 환산" · "기존" · "B 폭우" 표시 뺌. 폭우 · 한파는 왼쪽 구분 칸 배지로 보인다 --%></td>
         <td>${r.priorityRank}위</td>
@@ -192,7 +197,7 @@
        번호가 많으면 ‹ 1 … 4 5 6 … 20 › 로 줄인다 (처음 · 끝 · 지금 ±1) --%>
   <c:if test="${page.totalPages > 1}">
     <div class="pager" id="archivePager">
-      <c:set var="pqs" value="${ctx}/archive.do?status=${st}&${filterQs}"/>
+      <c:set var="pqs" value="${ctx}/archive.do?status=${fn:escapeXml(st)}&${filterQs}"/>
       <c:if test="${page.page > 1}"><a href="${pqs}&page=${page.page - 1}" aria-label="이전 페이지">‹</a></c:if>
       <c:forEach var="p" begin="1" end="${page.totalPages}">
         <c:choose>

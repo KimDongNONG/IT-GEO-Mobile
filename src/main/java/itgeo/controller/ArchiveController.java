@@ -51,6 +51,10 @@ public class ArchiveController {
 		if (c.getStatus() == null) c.setStatus("");                  // 기본 탭 = 전체
 		if (c.getSort() == null || c.getSort().isBlank()) c.setSort("score");
 		if (c.getFilterCount() > 0) c.setFopen(true);               // 필터가 걸려 있으면 펼친 채로
+		if (req.getParameter("size") == null) {                      // 상단 탭 · 저장 뒤 돌아오기처럼 size 없이 오면 지난번 화면 줄 수 (archive.js fitRows 가 쿠키에 적음, 2026-12-01)
+			Integer s = sizeCookie(req);                             // → 처음부터 맞는 줄 수로 그려서 20줄 화면이 비쳤다 바뀌지 않게
+			if (s != null) c.setSize(s);
+		}
 		model.addAttribute("page", archiveService.getArchivePage(c));
 		model.addAttribute("statusCount", archiveService.getStatusCount(member.getUserId(), c.getGu()));
 		model.addAttribute("surveys", fieldService.getFieldList(member.getUserId(), member.getSggCd(), "doing", null, false));   // "저장 ▾" 드롭다운
@@ -63,6 +67,16 @@ public class ArchiveController {
 		model.addAttribute("bandsSel", csv(c.getBands()));
 		model.addAttribute("visitsSel", csv(c.getVisits()));
 		return "archive";
+	}
+
+	/** 보관함 한 페이지 줄 수 쿠키 (itgeoArcSize, archive.js 가 씀). 없거나 숫자가 아니면 null. 범위(5~30)는 ArchiveService 가 자른다 */
+	private static Integer sizeCookie(HttpServletRequest req) {
+		if (req.getCookies() == null) return null;
+		for (jakarta.servlet.http.Cookie ck : req.getCookies()) {
+			if (!"itgeoArcSize".equals(ck.getName())) continue;
+			try { return Integer.valueOf(ck.getValue()); } catch (NumberFormatException e) { return null; }
+		}
+		return null;
 	}
 
 	private static String csv(List<String> l) {

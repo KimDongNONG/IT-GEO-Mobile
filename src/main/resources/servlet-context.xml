@@ -27,10 +27,12 @@
     <beans:property name="suffix" value=".jsp" />
   </beans:bean>
 
-  <!-- 로그인 검사: 모든 .do 에 적용, 로그인 관련 주소만 제외 (세션 키 loginMember) -->
+  <!-- 로그인 검사: 모든 요청에 적용, 정적 파일(/resources/**)과 로그인 관련 주소만 제외 (세션 키 loginMember).
+       2026-12-02 QA X-01 : 예전 경로 "/**/*.do" 는 주소의 ".do" 를 "%2Edo" 처럼 인코딩하면 검사를 건너뛰었다. 그래서 "/**" 로 바꿈 -->
   <interceptors>
   	<interceptor>
-  		<mapping path="/**/*.do"/>
+  		<mapping path="/**"/>
+  		<exclude-mapping path="/resources/**"/>
   		<exclude-mapping path="/loginform.do"/>
   		<exclude-mapping path="/login.do"/>
   		<exclude-mapping path="/logout.do"/>

@@ -31,6 +31,8 @@ public class MapController {
 	// GET map.do
 	@GetMapping("map.do")
 	public String map(@RequestParam(value = "bldId", required = false) String bldId, HttpSession session, Model model) {
+		// 2026-12-02 QA X-01 : 로그인 검사를 거치지 않은 요청이 와도 지도 화면을 열지 않는다
+		if (session.getAttribute("loginMember") == null) return "redirect:/loginform.do";
 		AnalysisCriteriaTO criteria = new AnalysisCriteriaTO();
 		criteria.setScoreMin(scoreMin);
 

@@ -45,6 +45,9 @@ reference/recommender/*
 !reference/recommender/2_run_api.cmd
 !reference/recommender/3_run_tests.cmd
 !reference/recommender/run_api.py
+!reference/recommender/Dockerfile
+!reference/recommender/.dockerignore
+!reference/recommender/compose.yaml
 !reference/recommender/requirements.txt
 !reference/recommender/requirements-dev.txt
 !reference/recommender/requirements-analysis.txt

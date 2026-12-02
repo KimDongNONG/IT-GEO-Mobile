@@ -124,6 +124,11 @@ body:has(> .page-scroll) { overflow: hidden; }
 .arc-page > .pager { margin-top: auto; padding-top: 16px; }
 /* 한 줄 높이 고정 (2026-12-01) : 상태 칸 글자에 따라 59 · 60px 로 달라져 페이지마다 줄 수 계산이 바뀌던 문제. archive.js fitRows 의 ROW_H 와 같은 값 */
 #archiveTbl tbody tr[data-id] { height: 60px; }
+/* 칸 너비 고정 (2026-12-01) : 페이지마다 글 길이에 따라 건물명 · 취약 요인 칸이 커졌다 작아지던 문제. 넘치는 글은 한 줄 "…" (title 로 전체) */
+#archiveTbl { table-layout: fixed; }
+/* 줄 수가 정해질 때까지 표 내용 · 페이지 번호 숨김 (archive.jsp 가 붙이고 archive.js fitRows 가 뗀다). 자리는 그대로라 줄 수 계산에 영향 없음 */
+.arc-fitting #archiveTbl tbody, .arc-fitting #archivePager { visibility: hidden; }
+#archiveTbl .ell { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pager .gap { min-width: 20px; display: inline-flex; align-items: flex-end; justify-content: center; color: var(--text-3); font-size: 13px; }   /* ‹ 1 … 4 5 6 … 20 › (보관함, 2026-11-29) */
 
 /* 카드 */
@@ -194,6 +199,7 @@ body:has(> .page-scroll) { overflow: hidden; }
 .route-modes div:hover { border-color: var(--primary); }
 .route-modes div.on { border-color: var(--primary); background: var(--primary-tint); }
 .route-modes b { display: block; font-size: 16px; color: var(--text); margin-top: 6px; }
+.route-modes b .rt-est { margin-left: 4px; font-size: 10px; font-style: normal; font-weight: 400; color: var(--text-3); }   /* 직선거리 추정값 표시 (TMAP 실제 값에는 안 붙는다) */
 .route-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; font-size: 12px; color: var(--text-2); }
 .route-stats b { display: block; font-size: 13px; color: var(--text); margin-top: 2px; }
 .check-form { display: inline-flex; align-items: center; gap: 6px; }
@@ -798,3 +804,22 @@ body.ml-lock, body.ml-lock .page-scroll { overflow: hidden; }   /* 모달이 떠
 .tag-model { display: inline-block; margin-left: 6px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; font-size: 10.5px; font-weight: 400; color: var(--text-2); vertical-align: middle; white-space: nowrap; }
 .tag-model.b { border-color: var(--primary); color: var(--primary); }
 .tag-model.b.rain { border-color: #4a8fe0; color: #4a8fe0; }   /* 폭우 시나리오 기준 저장 점수 (2026-11-24) */
+
+/* ===== 현황관리 계정(demo) 대시보드 = 현황관리 (2026-12-01) : 구 고르기 줄 · 구별 현장조사 현황 ===== */
+.gu-scope { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; color: var(--text-2); flex: none; }
+.gu-scope .gs-title { font-size: 15px; color: var(--text); margin-right: 6px; }
+.gu-scope .gs-chip { border: 1px solid var(--line); background: var(--bg-panel); border-radius: 3px; padding: 6px 12px; color: var(--text); }
+.gu-scope .gs-chip:hover { border-color: var(--dash-check); }
+.gu-scope .gs-chip.on { background: var(--dash-check); border-color: var(--dash-check); color: #fff; font-weight: 700; }
+.gu-scope .gs-note { margin-left: auto; }
+.dash2.city .dong2-row { grid-template-columns: 140px 1fr 96px; }
+.gu-stat { flex: 1; min-height: 0; overflow-y: auto; margin-top: 12px; display: grid; align-content: start; gap: 8px; }
+.gu-row { display: block; color: inherit; padding: 2px 0; }
+.gu-row .gu-top { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.gu-row .gu-top b { width: 62px; }
+.gu-row.on .gu-top b { color: var(--dash-check); }
+.gu-row .gu-bar { flex: 1; height: 10px; border-radius: 3px; background: var(--dash-remain); border: 1px solid var(--line); overflow: hidden; }
+.gu-row .gu-bar i { display: block; height: 100%; background: var(--dash-check); }
+.gu-row .gu-top em { font-style: normal; font-weight: 700; width: 38px; text-align: right; }
+.gu-row .gu-nums { display: block; margin-top: 3px; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 900px) { .gu-scope { flex-wrap: wrap; } .gu-scope .gs-note { margin-left: 0; width: 100%; } }

@@ -337,6 +337,20 @@ public class MapService {
 		return bldId == null || bldId.isBlank() ? null : dao.getBuildingSgg(bldId);
 	}
 
+	// AI 현장 확인보고서 "주변 건물" (2026-12-02) : (lng, lat) 에서 반경 radius m 안 건물 (bldId 제외), 가까운 순
+	public List<itgeo.to.NearbyTO> getNearbyList(String bldId, double lng, double lat, int radius) {
+		double dLat = radius / 111_000.0 * 1.1;                                  // 1° 위도 ≈ 111km, 10% 여유
+		double dLng = dLat / Math.cos(Math.toRadians(lat));
+		Map<String, Object> p = new HashMap<>();
+		p.put("bldId", bldId == null ? "" : bldId);
+		p.put("lng", lng);
+		p.put("lat", lat);
+		p.put("dLat", dLat);
+		p.put("dLng", dLng);
+		p.put("radius", radius);
+		return dao.getNearbyList(p);
+	}
+
 	// 건물 상세 : 건물 + 점수 구성 + 거주자 집계
 	public BuildingDetailTO getBuildingDetail(AnalysisCriteriaTO c) {
 		prepareScale(c);

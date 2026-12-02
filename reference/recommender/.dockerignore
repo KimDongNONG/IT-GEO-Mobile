@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+tests/
+*.cmd
+*.log
+installed_packages.txt
+requirements-dev.txt
+requirements-analysis.txt
+README.md
+compose.yaml

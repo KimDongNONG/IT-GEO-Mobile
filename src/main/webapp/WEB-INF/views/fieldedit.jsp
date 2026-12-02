@@ -117,7 +117,7 @@
       <div class="rt" data-mode="car" title="자동차 (20km/h)">${icoCar}<span><small>자동차</small><b id="tCar">0</b>분</span></div>
     </div>
     <c:if test="${isNew}">
-      <%-- 추천받기 탭의 지도 표시. 이동시간은 실제 경로(TMAP)를 받으면 그 값, 못 받으면 "약 N" 직선거리 추정 (field-recommend.js resetWalkTimes) --%>
+      <%-- 추천받기 탭의 지도 표시. 이동시간은 실제 경로(TMAP)를 받았을 때만 숫자가 들어간다. 못 받으면 - 로 둔다 --%>
       <div class="map-float tl only-rec" id="recOnlyBox" hidden><label class="chk"><input type="checkbox" id="recOnly"><span>리스트 건물만 보기 (<span id="recOnlyCnt">0</span>)</span></label></div>
       <div class="map-float bl only-rec" id="recLegend"></div>
       <div class="map-float br rt-box only-rec" id="recRtBox" hidden>

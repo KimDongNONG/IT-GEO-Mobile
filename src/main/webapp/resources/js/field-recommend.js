@@ -9,8 +9,8 @@
  * 지킬 것
  *   - 브라우저는 추천 서버(FastAPI)를 직접 부르지 않는다. 늘 우리 웹 서버를 거친다.
  *   - 방문 순서 · 우선순위 · 사유 · 직선거리는 서버가 준 값을 그대로 보여 준다. 여기서 다시 계산하지 않는다.
- *   - 이동시간 : 실제 경로(api/field/walk.do, TMAP)를 받으면 그 값. 못 받으면(키 없음 · 실패) 직선거리 추정값을 "약 N분 (직선 추정)" 으로 (2026-11-29 다예).
- *     추정 = 직선거리 × 1.3(도로 보정) ÷ 평균속도(도보 4 · 대중교통 15 · 자동차 20 km/h), 03-2 와 같은 식
+ *   - 이동시간은 실제 경로(api/field/walk.do, TMAP)를 받았을 때만 숫자로 보여 준다. 못 받으면(키 없음 · 실패) - 로 둔다.
+ *     직선거리로 추정한 시간은 이동시간 칸에 넣지 않는다. 직선거리는 km 로만 따로 보여 준다 (2026-12-01 다예).
  *   - 조건을 바꾸면 앞서 받은 추천은 저장할 수 없다. 다시 추천받아야 한다.
  *   - 지도는 보조 표시다. 지도가 없거나 그리다 오류가 나도 추천 · 저장은 그대로 된다.
  *   - 직접 고르기 탭(field-edit.js)과 지도 한 장을 나눠 쓴다. 고른 건물은 서로 섞이지 않는다.
@@ -368,7 +368,7 @@ window.FieldRecommend = (function () {
     } else {
       info = '<span><b>' + result.picks.length + '곳</b>방문</span>'
         + '<span><b>' + Number(result.straightKmTotal).toFixed(1) + 'km</b>직선 거리</span>'
-        + '<span id="recWalkSum" title="직선거리 × 1.3 ÷ 도보 4km/h 로 추정한 값. 실제 경로(TMAP)를 받으면 바뀝니다"><b>약 ' + estMin(result.straightKmTotal, 'walk') + '분</b>도보 이동 (직선 추정)</span>'
+        + '<span id="recWalkSum" title="실제 경로를 받으면 도보 이동시간이 나옵니다"><b>-</b>도보 이동</span>'
         + '<span>' + CALENDAR_ICON + '<b>' + esc(dateLabel(result.targetDate).replace(/\s*\(.\)$/, '')) + '</b>일정 등록</span>';
     }
     $('#recSaveInfo').html(info);
@@ -442,31 +442,15 @@ window.FieldRecommend = (function () {
   // 이동시간 (실제 경로를 받았을 때만)
   // =====================================================================
 
-  /* 직선거리 추정 이동시간(분) : 직선 km × 1.3(도로 보정) ÷ 평균속도. 03-2 (field-map.js) 와 같은 숫자 */
-  var EST_KMH = { walk: 4, transit: 15, car: 20 }, ROAD_FACTOR = 1.3;
-  function estMin(km, mode) { return Math.max(1, Math.round(Number(km || 0) * ROAD_FACTOR / EST_KMH[mode] * 60)); }
-
-  /* 경로를 받기 전 · 못 받았을 때 : 세 칸 모두 "약 N" + "직선거리 기준 추정", 표의 구간마다 "도보 약 N분 (직선 추정)" */
-  function resetWalkTimes(r) {
-    if (!r || !r.picks || !r.picks.length) {
-      $('#recWalk, #recTransit, #recCar').text('-');
-      $('#recRtCap').text('경로 계산 전');
-      return;
-    }
-    $('#recWalk').text('약 ' + estMin(r.straightKmTotal, 'walk'));
-    $('#recTransit').text('약 ' + estMin(r.straightKmTotal, 'transit'));
-    $('#recCar').text('약 ' + estMin(r.straightKmTotal, 'car'));
-    $('#recRtCap').text('직선거리 기준 추정 (도로 경로 아님)');
-    $('#recResult .rec-item').each(function (index) {
-      var pick = r.picks[index]; if (!pick) return;
-      var $leg = $(this).find('.leg');
-      $leg.text($leg.data('from') + '직선 ' + Number(pick.legKm).toFixed(1) + 'km · 도보 약 ' + estMin(pick.legKm, 'walk') + '분 (직선 추정)');
-    });
+  /* 경로를 받기 전 · 못 받았을 때 : 세 칸 모두 - . 표의 구간은 직선거리(km)만 보여 준다 (시간을 지어내지 않는다) */
+  function resetWalkTimes() {
+    $('#recWalk, #recTransit, #recCar').text('-');
+    $('#recRtCap').text('경로 계산 전');
   }
 
-  /* 추천 순서대로 도보 경로를 요청한다. 키가 없거나 실패하면 직선 추정값 그대로 둔다 */
+  /* 추천 순서대로 도보 경로를 요청한다. 키가 없거나 실패하면 아무것도 바꾸지 않는다 (- 그대로) */
   function requestWalkRoute(r) {
-    resetWalkTimes(r);
+    resetWalkTimes();
     if (!r.picks.length) return;
     var mine = ++routeSeq;
     var points = [{ lat: r.startLat, lng: r.startLng }];
@@ -482,7 +466,7 @@ window.FieldRecommend = (function () {
   function applyWalkRoute(route) {
     var total = Math.max(1, Math.round(route.totalTime / 60));
     $('#recWalk').text(total);
-    $('#recRtCap').text('도보 = TMAP 경로 · 대중교통 · 자동차 = 직선 추정');
+    $('#recRtCap').text('TMAP 도보 경로 기준');
     $('#recWalkSum').html('<b>' + total + '분</b>도보 이동').attr('title', 'TMAP 도보 경로 기준');
     $('#recResult .rec-item').each(function (index) {
       var leg = (route.legs || [])[index];

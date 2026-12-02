@@ -22,7 +22,7 @@
 <%-- 화면 고정 + 내부 스크롤 (pages.css .page-scroll) : .dash2 는 바깥 감싸개 높이(헤더 아래 남은 높이)에 꽉 맞춰 스크롤 없이 한 화면에 들어간다.
      넘치는 목록은 카드 안에서만 스크롤. 창이 .dash2 최소 높이보다 낮을 때만 바깥 감싸개가 스크롤한다 (스크롤바는 창 오른쪽 끝) --%>
 <div class="page-scroll">
-<div class="page dash2">
+<div class="page dash2${loginMember.overviewUser ? ' city' : ''}">
   <%-- ① 날씨 : 기온 → 특보(있을 때만) → 기상청 HH:00 --%>
   <div class="wx-line" id="wxLine" aria-live="polite">
     <b class="wx-temp" id="wxTemp">--°</b>
@@ -30,10 +30,22 @@
     <span class="wx-time" id="wxTime">기상청 --:--</span>
   </div>
 
+  <%-- 현황관리 계정(demo) = 현황관리 (2026-12-01) : 구청 계정들이 남긴 현장조사 기록을 모아서 본다. 전체 / 구 하나를 고른다 (dashboard.do?gu=) --%>
+  <c:if test="${loginMember.overviewUser}">
+    <div class="gu-scope">
+      <b class="gs-title">3개 구 현황</b>
+      <a class="gs-chip${empty pickedGu ? ' on' : ''}" href="${ctx}/dashboard.do">전체</a>
+      <c:forEach var="g" items="${guStats}">
+        <a class="gs-chip${pickedGu == g.sggCd ? ' on' : ''}" href="${ctx}/dashboard.do?gu=${g.sggCd}">${g.guNm}</a>
+      </c:forEach>
+      <span class="gs-note">구청 계정이 남긴 현장조사 기록을 모아서 보여 줍니다 (보기 전용)</span>
+    </div>
+  </c:if>
+
   <div class="d2-grid">
-    <%-- ② 고위험 가구 확인율 : 내 현장확인 리스트 건물의 고위험 가구 기준 --%>
+    <%-- ② 고위험 가구 확인율 : 내 현장확인 리스트 건물의 고위험 가구 기준 (현황관리 계정(demo)은 구청 리스트 건물 기준) --%>
     <section class="card d2-rate">
-      <h3 class="d2-title">고위험 가구 확인율</h3>
+      <h3 class="d2-title">고위험 가구 확인율<c:if test="${loginMember.overviewUser}"> <small>${scopeNm}</small></c:if></h3>
       <div class="rate-body">
         <div class="donut2" style="--pct:${d.highPct}">
           <svg viewBox="0 0 120 120" width="120" height="120" aria-hidden="true">
@@ -64,6 +76,21 @@
       <div class="cal-days" id="calDays"></div>
     </section>
 
+    <%-- ⑤ 현황관리 계정(demo) : 구별 현장조사 현황 (구청 리스트에 담긴 건물의 현재 상태). 구청 계정 : 이어서 보기 --%>
+    <c:if test="${loginMember.overviewUser}">
+    <section class="card d2-cont">
+      <h3 class="d2-title">구별 현장조사 현황</h3>
+      <div class="gu-stat">
+        <c:forEach var="g" items="${guStats}">
+          <a class="gu-row${pickedGu == g.sggCd ? ' on' : ''}" href="${ctx}/dashboard.do?gu=${g.sggCd}">
+            <span class="gu-top"><b>${g.guNm}</b><span class="gu-bar"><i style="width:${g.pct}%"></i></span><em>${g.pct}%</em></span>
+            <span class="gu-nums">대상 ${g.total}동 · 완료 ${g.done} · 부재 ${g.absent} · 거부 ${g.refused} · 보류 ${g.hold}</span>
+          </a>
+        </c:forEach>
+      </div>
+    </section>
+    </c:if>
+    <c:if test="${not loginMember.overviewUser}">
     <%-- ⑤ 이어서 보기 : 탭마다 마지막으로 본 화면 (최대 3), 제목 = 상단 탭 이름 --%>
     <section class="card d2-cont">
       <h3 class="d2-title">이어서 보기</h3>
@@ -82,6 +109,7 @@
         <c:if test="${empty d.recent}"><div class="empty">최근에 본 화면이 없습니다.</div></c:if>
       </div>
     </section>
+    </c:if>
 
     <%-- ③ ④ 오늘 일정 (기본) / 달력에서 고른 날 일정 --%>
     <section class="card d2-today">
@@ -90,7 +118,7 @@
         <small id="dayCount"></small>
       </div>
       <div class="sch-list" id="schList"></div>
-      <div class="sch-foot"><span>일정 추가 · 수정은 <a href="${ctx}/calendar.do">업무 캘린더</a>에서 해요</span><button type="button" class="link-btn" id="backToday" hidden>오늘로 돌아가기</button></div>
+      <div class="sch-foot"><span><c:choose><c:when test="${not loginMember.overviewUser}">일정 추가 · 수정은 <a href="${ctx}/calendar.do">업무 캘린더</a>에서 해요</c:when><c:otherwise>구청 계정의 일정입니다 (보기만)</c:otherwise></c:choose></span><button type="button" class="link-btn" id="backToday" hidden>오늘로 돌아가기</button></div>
     </section>
 
     <%-- ⑦ 동별 남은 고위험 가구 --%>
@@ -113,7 +141,7 @@
       <c:set var="m0" value="${d.monthly[0].ym}"/>
       <h3 class="d2-title">월별 추이 <small>${fn:substring(m0, 5, 6) == '0' ? fn:substring(m0, 6, 7) : fn:substring(m0, 5, 7)}월 ~ ${nowMonth}월</small></h3>
       <div class="trend-box"><canvas id="trendChart"></canvas></div>
-      <div class="d2-legend"><span><i class="lg check"></i>확인 완료 (건물 수)</span></div>
+      <div class="d2-legend"><span><i class="lg check"></i>확인 완료 (건물 수<c:if test="${loginMember.overviewUser}">, ${scopeNm}</c:if>)</span></div>
     </section>
 
     <%-- ⑧ 이번 달 현황 보고서 : 숫자는 다른 그래프에 이미 있으니 박스에는 버튼과 지난 보고서만 --%>

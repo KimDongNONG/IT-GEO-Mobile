@@ -11,10 +11,11 @@
     <%-- 로고 (2026-11-27, 피그마 워드마크) : 라이트 = itgeo-logo-light.png (진한 글자), 다크 = itgeo-logo-dark.png (흰 글자). 테마에 따라 CSS 가 하나만 보여 준다 --%>
     <img class="brand-img brand-img-light" src="${ctx}/resources/img/itgeo-logo-light.png" alt="ITGEO">
     <img class="brand-img brand-img-dark" src="${ctx}/resources/img/itgeo-logo-dark.png" alt="ITGEO">
-    <span class="brand-sub">주거 취약공간 분석 플랫폼</span>
+    <span class="brand-sub">주거 사각지대 발굴 플랫폼</span>
   </a>
   <nav class="gnb">
     <a href="${ctx}/map.do"       class="${activeMenu == 'map' ? 'active' : ''}">취약시설 분석</a>
+    <%-- 2026-12-02 다예 : 방문 리스트 · 보관함 탭은 시청 demo 를 포함해 모든 계정에 보인다 (12-01 에 시청 demo 에서 뺐던 것을 되돌림) --%>
     <a href="${ctx}/fieldlist.do" class="${activeMenu == 'field' ? 'active' : ''}">방문 리스트</a>
     <a href="${ctx}/calendar.do"  class="${activeMenu == 'calendar' ? 'active' : ''}">업무 캘린더</a>
     <a href="${ctx}/archive.do"   class="${activeMenu == 'archive' ? 'active' : ''}">보관함</a>
@@ -32,8 +33,17 @@
       <button type="button" class="btn btn-line btn-sm du-open" id="btnDataUpdate" data-tip="원천 파일이 바뀌었으면 건물 데이터를 다시 계산합니다.">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.4L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.4l1.7-1.9"/><path d="M20 20v-4.5h-4.5"/></svg><span id="duBtnText">데이터 업데이트</span><i class="du-hbar" id="duHbar"></i></button>
     </c:if>
-    <span class="icon-btn" id="btnHelp" tabindex="0" aria-label="도움말" data-tip="위험요인을 고르고 '분석 실행'을 누르면 지금 보이는 지도 범위에서 찾아줍니다.">
-      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.2-2.6 4"/><path d="M12 17.3v.1"/></svg></span>
+    <c:choose>
+      <%-- ? 도움말 (2026-12-01) : 지도 화면은 누르면 화면 사용법 안내(화면을 어둡게 하고 버튼 하나씩 비춤, js/map/map-tour.js). 다른 화면은 예전 한 줄 툴팁 --%>
+      <c:when test="${activeMenu == 'map'}">
+        <button type="button" class="icon-btn" id="btnHelp" aria-label="화면 사용법 안내" data-tip="화면 사용법 안내 보기">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.2-2.6 4"/><path d="M12 17.3v.1"/></svg></button>
+      </c:when>
+      <c:otherwise>
+        <span class="icon-btn" id="btnHelp" tabindex="0" aria-label="도움말" data-tip="위험요인을 고르고 '분석 실행'을 누르면 지금 보이는 지도 범위에서 찾아줍니다.">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 0 1 5.2 1c0 1.8-2.6 2.2-2.6 4"/><path d="M12 17.3v.1"/></svg></span>
+      </c:otherwise>
+    </c:choose>
     <%-- 라이트/다크 (2차 A) : 다크일 때 달("라이트 모드로"), 라이트일 때 해("다크 모드로"). 누르면 테마와 아이콘이 같이 바뀐다.
          두 아이콘을 다 넣어 두고 common.css 가 <html data-theme> 에 따라 하나만 보여준다. 동작 · 저장(itgeo.theme)은 common.js --%>
     <button type="button" class="icon-btn" id="btnTheme" aria-label="테마 바꾸기" data-tip="다크 모드로">

@@ -45,6 +45,17 @@
 		ORDER BY x.updated_at DESC, x.survey_id DESC
 	</select>
 
+	<!-- 현황관리 전용 계정(시청 demo) 업무 캘린더 (2026-12-01, 보기 전용) : 구청 demo 계정들(srcLogins)이 만든 리스트. gu 를 주면 그 구 계정 것만. 진행중 → 완료 순 -->
+	<select id="getGuFieldList" resultType="itgeo.to.FieldListTO">
+		SELECT * FROM (<include refid="listSelect"/>
+		  JOIN users ou ON ou.user_id = s.user_id
+		 WHERE (ou.login_id IN <foreach collection="srcLogins" item="lg" open="(" separator="," close=")">#{lg}</foreach>
+		        <if test="gu != null and gu != ''">AND ou.sgg_cd = #{gu}</if>)
+		    <!-- 2026-12-02 : 보는 계정(시청 demo)이 직접 만든 리스트도 같이 (ownUserId). 구를 고르면 그 구 리스트만 -->
+		    <if test="ownUserId != null">OR (s.user_id = #{ownUserId} <if test="gu != null and gu != ''">AND s.sgg_cd = #{gu}</if>)</if>) x
+		ORDER BY (x.item_cnt > 0 AND x.done_cnt >= x.item_cnt), x.updated_at DESC, x.survey_id DESC
+	</select>
+
 	<!-- 리스트 1개 (내 것만, 구청 계정은 소속 구 것만) -->
 	<select id="getField" resultType="itgeo.to.FieldListTO">
 		SELECT * FROM (<include refid="listSelect"/> WHERE s.survey_id = #{surveyId} AND s.user_id = #{userId}) x

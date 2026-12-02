@@ -47,6 +47,7 @@
 </div>
 
 <div class="d-foot">
+  <%-- 보관함 저장은 구청 계정만 (2026-12-01 : 서울시청 = 현황관리) --%>
   <button type="button" class="btn btn-primary" id="btnArchive">보관함에 저장</button>
   <%-- 조사 이력 보기 → 05 건물 확인 이력 (새 탭 : 지도 분석 상태를 그대로 두려고). 현장 방문 기록(visitCnt)이 없으면 막아 둔다 (map-panel.js) --%>
   <a class="btn btn-line disabled" id="dHistory" target="_blank" rel="noopener" aria-disabled="true">조사 이력 보기</a>

@@ -10,10 +10,22 @@
 	     확인(checked) = 건물의 현재 상태가 완료 (mapper-status.xml 공통 규칙. 부재 · 거부 · 보류로 끝난 건물은 확인으로 세지 않는다)
 	     before (yyyy-MM-dd) 를 주면 그 날 0시 전에 남긴 확인 기록만 가지고 판정한다 (보고서의 "전월 대비 확인율")
 	     ================================================================ -->
+	<!-- 누구의 기록을 모을지 (2026-12-01 : 구청 = 현장조사, 서울시청 = 현황관리)
+	       구청 계정  : 내 것만 (예전과 같다)
+	       서울시청   : 구청 계정(users.sgg_cd 가 있는 계정)들이 남긴 것 전부. gu 를 주면 그 구청 계정들 것만
+	     쓰는 법 : col = 주인 user_id 를 가리키는 칸   예) sl.user_id   s.user_id
+	     서비스가 city (true = 현황관리 계정(demo)) · userId · gu 를 넘긴다 -->
+	<sql id="ownerIs">
+		<choose>
+			<when test="city">${col} IN (SELECT ou.user_id FROM users ou WHERE ou.login_id IN <foreach collection="srcLogins" item="lg" open="(" separator="," close=")">#{lg}</foreach><if test="gu != null and gu != ''"> AND ou.sgg_cd = #{gu}</if>)</when>
+			<otherwise>${col} = #{userId}</otherwise>
+		</choose>
+	</sql>
+
 	<sql id="myFieldBlds">
-		SELECT b.bld_id, b.emd_nm, IFNULL(rs.high_iso_cnt, 0) high_cnt
+		SELECT b.bld_id, b.sgg_cd, b.emd_nm, IFNULL(rs.high_iso_cnt, 0) high_cnt
 		     , MAX(<include refid="mapper-status.outcomeWithin">
-		               <property name="owner" value="#{userId}"/>
+		               <property name="owner" value="sl.user_id"/>
 		               <property name="bld"   value="b.bld_id"/>
 		               <property name="until" value="AND (#{before} IS NULL OR st_r.created_at &lt; #{before})"/>
 		           </include> IN <include refid="mapper-status.doneOutcomes"/>) checked
@@ -22,9 +34,9 @@
 		  JOIN vulnerability_factor f ON f.factor_id = sp.factor_id
 		  JOIN building b ON b.bld_id = f.bld_id
 		  LEFT JOIN bld_resident_stat rs ON rs.bld_id = b.bld_id
-		 WHERE sl.user_id = #{userId}
+		 WHERE <include refid="mapper-dashboard.ownerIs"><property name="col" value="sl.user_id"/></include>
 		 <if test="gu != null and gu != ''">AND b.sgg_cd = #{gu}</if>
-		 GROUP BY b.bld_id, b.emd_nm, rs.high_iso_cnt
+		 GROUP BY b.bld_id, b.sgg_cd, b.emd_nm, rs.high_iso_cnt
 	</sql>
 
 	<!-- 고위험 가구 확인율 : 전체 / 확인 (가구 수). before 가 있으면 그 시점 기준 -->
@@ -35,13 +47,17 @@
 		 WHERE x.high_cnt > 0
 	</select>
 
-	<!-- 동별 남은 고위험 가구 (정렬은 화면에서 : 많은 순 기본 / 가나다순) -->
+	<!-- 동별 남은 고위험 가구 (정렬은 화면에서 : 많은 순 기본 / 가나다순). 현황관리 계정(demo)이 3개 구를 한꺼번에 볼 때는 동 이름 앞에 구 이름을 붙인다 -->
 	<select id="getHighRiskByDong" resultType="itgeo.to.DashboardTO$DongRiskTO">
-		SELECT x.emd_nm, SUM(x.high_cnt) total, SUM(IF(x.checked, x.high_cnt, 0)) checked
+		SELECT <choose>
+		           <when test="city and (gu == null or gu == '')">CONCAT(CASE x.sgg_cd WHEN '11530' THEN '구로구' WHEN '11470' THEN '양천구' WHEN '11560' THEN '영등포구' ELSE '' END, ' ', x.emd_nm)</when>
+		           <otherwise>x.emd_nm</otherwise>
+		       </choose> emd_nm
+		     , SUM(x.high_cnt) total, SUM(IF(x.checked, x.high_cnt, 0)) checked
 		  FROM (<include refid="mapper-dashboard.myFieldBlds"/>) x
 		 WHERE x.high_cnt > 0
-		 GROUP BY x.emd_nm
-		 ORDER BY SUM(x.high_cnt) - SUM(IF(x.checked, x.high_cnt, 0)) DESC, x.emd_nm
+		 GROUP BY x.sgg_cd, x.emd_nm
+		 ORDER BY SUM(x.high_cnt) - SUM(IF(x.checked, x.high_cnt, 0)) DESC, x.sgg_cd, x.emd_nm
 	</select>
 
 	<!-- 월별 추이 = 확인 완료 건물 수 : 그 건물에서 완료로 판정된 방문(mapper-status 규칙 1)의 기록이 처음 생긴 달 기준 (건물당 1번).
@@ -56,7 +72,7 @@
 		          JOIN survey_list sl ON sl.survey_id = sp.survey_id
 		          JOIN vulnerability_factor f ON f.factor_id = sp.factor_id
 		          JOIN building b ON b.bld_id = f.bld_id
-		         WHERE sl.user_id = #{userId}
+		         WHERE <include refid="mapper-dashboard.ownerIs"><property name="col" value="sl.user_id"/></include>
 		         <if test="gu != null and gu != ''">AND b.sgg_cd = #{gu}</if>
 		         GROUP BY f.bld_id) x
 		 WHERE x.first_at >= #{from} AND x.first_at &lt; #{to}
@@ -114,7 +130,7 @@
 	<sql id="schedBlds">
 		  FROM survey_schedule s
 		  JOIN survey_plan sp ON sp.survey_id = s.survey_id
-		 WHERE s.user_id = #{userId}
+		 WHERE <include refid="mapper-dashboard.ownerIs"><property name="col" value="s.user_id"/></include>
 	</sql>
 	<!-- sf = 일정에 담긴 항목(sp)의 vulnerability_factor. 아래 두 조각을 쓰는 쿼리는 sf 를 JOIN 해 둔다 -->
 	<sql id="revisitExpr"><include refid="mapper-status.hasRecordWithin">
@@ -141,7 +157,7 @@
 		  FROM survey_schedule s
 		  JOIN survey_plan sp ON sp.survey_id = s.survey_id
 		  JOIN vulnerability_factor sf ON sf.factor_id = sp.factor_id
-		 WHERE s.user_id = #{userId}
+		 WHERE <include refid="mapper-dashboard.ownerIs"><property name="col" value="s.user_id"/></include>
 		   AND s.sched_date >= #{from} AND s.sched_date &lt; #{to}
 		 GROUP BY s.sched_date
 	</select>
@@ -160,8 +176,32 @@
 		  JOIN survey_plan sp ON sp.survey_id = s.survey_id
 		  JOIN vulnerability_factor sf ON sf.factor_id = sp.factor_id
 		  JOIN building b ON b.bld_id = sf.bld_id
-		 WHERE s.user_id = #{userId} AND s.sched_date = #{date}
+		 WHERE <include refid="mapper-dashboard.ownerIs"><property name="col" value="s.user_id"/></include> AND s.sched_date = #{date}
 		 ORDER BY sl.title, s.schedule_id, sp.visit_order IS NULL, sp.visit_order, sp.plan_id
+	</select>
+
+	<!-- ===== 구별 현장조사 현황 (현황관리 계정(demo) 대시보드) =====
+	     구청 계정들의 현장확인 리스트에 담긴 건물을 구별로 센다. 건물의 현재 상태는 mapper-status.xml 공통 규칙.
+	     같은 건물이 구청 계정 여러 개의 리스트에 있으면 1동으로 세고, 가장 진행된 상태(완료 > 부재 > 거부 > 보류 > 방문 전)를 쓴다 -->
+	<select id="getGuStatus" resultType="itgeo.to.DashboardTO$GuStatTO">
+		SELECT x.sgg_cd
+		     , COUNT(*) total
+		     , IFNULL(SUM(x.lv >= 5), 0) done
+		     , IFNULL(SUM(x.lv = 4), 0) absent
+		     , IFNULL(SUM(x.lv = 3), 0) refused
+		     , IFNULL(SUM(x.lv = 2), 0) hold
+		  FROM (SELECT b.sgg_cd, b.bld_id
+		             , MAX(FIELD(<include refid="mapper-status.outcome">
+		                             <property name="owner" value="sl.user_id"/>
+		                             <property name="bld"   value="b.bld_id"/>
+		                         </include>, 'NONE', 'HOLD', 'REFUSED', 'ABSENT', 'DONE', 'REVISIT_DONE')) lv
+		          FROM survey_plan sp
+		          JOIN survey_list sl ON sl.survey_id = sp.survey_id
+		          JOIN vulnerability_factor f ON f.factor_id = sp.factor_id
+		          JOIN building b ON b.bld_id = f.bld_id
+		         WHERE sl.user_id IN (SELECT ou.user_id FROM users ou WHERE ou.login_id IN <foreach collection="srcLogins" item="lg" open="(" separator="," close=")">#{lg}</foreach>)
+		         GROUP BY b.sgg_cd, b.bld_id) x
+		 GROUP BY x.sgg_cd
 	</select>
 
 	<!-- ===== 이어서 보기 ===== -->

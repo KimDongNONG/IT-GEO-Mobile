@@ -12,6 +12,7 @@ import itgeo.to.BuildingTO;
 import itgeo.to.ClusterTO;
 import itgeo.to.DongTO;
 import itgeo.to.GuTO;
+import itgeo.to.NearbyTO;
 
 // MapService 에서만 부른다. 메서드명 = mapper-building.xml 의 id
 @Component
@@ -78,5 +79,10 @@ public class BuildingDAO {
 	// 건물의 구 (없으면 null)
 	public String getBuildingSgg(String bldId) {
 		return session.selectOne("mapper-building.getBuildingSgg", bldId);
+	}
+
+	// AI 현장 확인보고서 "주변 건물" : 반경 radius m 안 건물, 가까운 순
+	public List<NearbyTO> getNearbyList(java.util.Map<String, Object> p) {
+		return session.selectList("mapper-building.getNearbyList", p);
 	}
 }

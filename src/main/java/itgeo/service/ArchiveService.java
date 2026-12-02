@@ -472,6 +472,9 @@ public class ArchiveService {
 		if (deptNm == null || !DEPTS.contains(deptNm.trim())) throw new IllegalArgumentException("넘길 부서를 목록에서 골라 주세요.");
 		String rt = reqType == null || reqType.isBlank() ? REQ_TYPES.get(0) : reqType.trim();
 		if (!REQ_TYPES.contains(rt)) throw new IllegalArgumentException("요청 종류를 확인해 주세요.");
+		// 2026-12-02 QA X-04 : 연결할 현장 기록은 이 건물의 기록이어야 한다 (다른 건물 기록 번호를 보내면 저장하지 않는다)
+		if (recordId != null && dao.getRecordList(bldId).stream().noneMatch(r -> r.getRecordId() == recordId.longValue()))
+			throw new IllegalArgumentException("이 건물의 현장 기록만 연결할 수 있습니다.");
 		TransferTO t = new TransferTO();
 		t.setUserId(userId);
 		t.setBldId(bldId);

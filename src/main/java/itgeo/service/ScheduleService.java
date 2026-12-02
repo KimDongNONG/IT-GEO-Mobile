@@ -32,6 +32,13 @@ public class ScheduleService {
 		return scheduleDAO.selectMyEvents(userId, s.toString(), e.toString());
 	}
 
+	/** 현황관리 계정(demo) 달력 (보기 전용) : 구청 계정들의 일정. gu = null 이면 3개 구 전부. 날짜 범위 규칙은 내 달력과 같다 */
+	public List<ScheduleEventTO> guEvents(String gu, Long ownUserId, String start, String end) {
+		LocalDate s = toDate(start), e = toDate(end);
+		if (!s.isBefore(e) || s.plusDays(MAX_DAYS).isBefore(e)) throw new BadRequestException("달력 날짜 범위가 올바르지 않습니다.");
+		return scheduleDAO.selectGuEvents(gu, ownUserId, s.toString(), e.toString());
+	}
+
 	/** 모바일 달력 (월간) : 날짜 범위 확인은 웹 달력과 같은 규칙 (두 달까지) */
 	public List<ScheduleItemTO> myItems(long userId, String start, String end) {
 		LocalDate s = toDate(start), e = toDate(end);

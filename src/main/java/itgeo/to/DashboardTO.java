@@ -50,6 +50,34 @@ public class DashboardTO {
 	}
 
 	/** 월별 확인 완료 건물 수 (ym = yyyy-MM) */
+	/** 구별 현장조사 현황 (현황관리 계정(demo) 대시보드) : 구청 리스트에 담긴 건물 수와 현재 상태별 수 */
+	public static class GuStatTO {
+		private String sggCd;
+		private String guNm;
+		private int total;
+		private int done;
+		private int absent;
+		private int refused;
+		private int hold;
+
+		public String getSggCd() { return sggCd; }
+		public void setSggCd(String sggCd) { this.sggCd = sggCd; }
+		public String getGuNm() { return guNm; }
+		public void setGuNm(String guNm) { this.guNm = guNm; }
+		public int getTotal() { return total; }
+		public void setTotal(int total) { this.total = total; }
+		public int getDone() { return done; }
+		public void setDone(int done) { this.done = done; }
+		public int getAbsent() { return absent; }
+		public void setAbsent(int absent) { this.absent = absent; }
+		public int getRefused() { return refused; }
+		public void setRefused(int refused) { this.refused = refused; }
+		public int getHold() { return hold; }
+		public void setHold(int hold) { this.hold = hold; }
+		public int getWaiting() { return Math.max(0, total - done - absent - refused - hold); }
+		public int getPct() { return pct(done, total); }
+	}
+
 	public static class MonthStatTO {
 		private String ym;
 		private int checked;
