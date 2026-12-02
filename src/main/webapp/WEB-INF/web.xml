@@ -65,4 +65,10 @@
 		<servlet-name>appServlet</servlet-name>
 		<url-pattern>/</url-pattern>
 	</servlet-mapping>
+
+	<!-- 로그인 세션 유지 시간(분). 0 = 시간이 지나도 끊기지 않음 (로그아웃하거나 서버를 다시 띄울 때까지 유지).
+	     이 설정이 없으면 Tomcat 기본값 30분 뒤에 로그인이 풀린다. 웹 · 모바일 앱이 같은 세션을 쓴다 -->
+	<session-config>
+		<session-timeout>0</session-timeout>
+	</session-config>
 </web-app>
