@@ -1,25 +1,27 @@
 /*
- * 05 건물 확인 이력 (archivedetail.jsp)
- *  - 타임라인 [전체][면담][부재 · 거부] 필터 (data-result = 방문 결과)
+ * 05 건물 확인 이력 (archivedetail.jsp, 2026-12-01 전면 개편 : 피그마 W05-N2 게시글형 타임라인)
+ *  - 확인 이력 [전체][면담][부재 · 거부][사진 있는 기록] 필터 (전체가 아니면 현장 확인 카드만, 한 줄 이벤트 · 연도 줄은 숨김)
  *  - 기록 카드 ⋯ 메뉴 (확인서 PDF · 부서로 넘기기) = 아래 .dd-toggle 드롭다운과 같은 방식
  *  - [현장 확인 결과 입력] 폼 펼치기 · 새로 발견 요인 줄 추가 · 점수 보정 슬라이더
  *  - [부서로 넘기기] 폼 (상단 버튼 · 기록 카드 버튼 → 그 기록에 연결) · 인수인계 메모 폼
  *  - [재확인 요청 ▾] = 현장확인 리스트에 담기 (fieldadditems.do)
- *  - 타임라인은 이 칸만 스크롤 (#tlScroll 높이를 화면 아래 끝에 맞춤). 기록이 쌓여도 페이지는 길어지지 않는다
+ *  - 사진 크게 보기 (W05-N-1) : 카드 사진 = 그 기록의 사진, 오른쪽 [모두 크게 보기] · 사진 칸 = 건물 사진 전체. ← → · Esc
  */
 $(function () {
   function pad(n) { return (n < 10 ? '0' : '') + n; }
 
-  /* 타임라인 필터 (1안) : [전체] [면담 = MET] [부재 · 거부 = ABSENT · REFUSED]. 기타(OTHER)는 전체에서만. 요인은 위 칩에서 본다 */
+  /* 확인 이력 필터 : [전체] [면담 = MET] [부재 · 거부 = ABSENT · REFUSED] [사진 있는 기록]. 기타(OTHER)는 전체에서만 */
   $('#tlFilter button').on('click', function () {
+    if (this.disabled) return;
     $('#tlFilter button').removeClass('on'); $(this).addClass('on');
     var f = $(this).data('f'), shown = 0;
-    $('#timeline .tl-item').each(function () {
+    $('#timeline .tl-event').toggle(f === 'all');
+    $('#timeline .tl-visit').each(function () {
       var r = String($(this).data('result'));
-      var ok = f === 'all' || (f === 'met' && r === 'MET') || (f === 'fail' && (r === 'ABSENT' || r === 'REFUSED'));
+      var ok = f === 'all' || (f === 'met' && r === 'MET') || (f === 'fail' && (r === 'ABSENT' || r === 'REFUSED')) || (f === 'photo' && Number($(this).data('photos')) > 0);
       $(this).toggle(ok); if (ok) shown++;
     });
-    $('#tlNone').toggle(shown === 0 && $('#timeline .tl-item').length > 0);
+    $('#tlNone').toggle(shown === 0 && $('#timeline .tl-visit').length > 0);
   });
 
   /* 폼 열고 닫기 */
@@ -94,27 +96,97 @@ $(function () {
     $('#addItemsForm').trigger('submit');
   });
 
-  $('#tlScroll').on('scroll', function () { $('.dd').removeClass('open'); });     // 기록 카드 ⋯ 메뉴도 fixed → 타임라인이 움직이면 닫는다
-  $('.pdf-btn').on('click', function () { $('.dd').removeClass('open'); Common.toast('확인서 PDF 는 연동 예정입니다.'); });
+  $(document).on('click', '.pdf-btn', function () { $('.dd').removeClass('open'); Common.toast('확인서 PDF 는 연동 예정입니다.'); });
 
-  /* 타임라인 높이 : 본문(#adPage) 맨 아래까지 남은 높이 (최소 320px). 폼을 열고 닫거나 창 크기가 바뀌면 다시 맞춘다 */
-  function fitTimeline() {
-    var el = document.getElementById('tlScroll'), sc = $scroller[0];
-    if (!el || !sc) return;
-    var top = el.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop;   // 본문 기준 위치 (스크롤과 상관없이)
-    el.style.maxHeight = Math.max(320, sc.clientHeight - top - 16) + 'px';
-    /* 타임라인 아래 여백(페이지 padding 등) 때문에 아직 넘치면 그만큼 더 줄인다. 오른쪽 칸이 더 길어 넘치는 것은 타임라인과 상관없으니 그대로 */
-    var sec = el.closest('section'), aside = sec && sec.nextElementSibling;
-    for (var i = 0; i < 3; i++) {
-      var over = sc.scrollHeight - sc.clientHeight;
-      if (over <= 0 || (aside && sec.getBoundingClientRect().bottom < aside.getBoundingClientRect().bottom)) break;
-      var cur = parseFloat(el.style.maxHeight);
-      if (cur <= 320) break;
-      el.style.maxHeight = Math.max(320, cur - over) + 'px';
-    }
+  /* ===== 사진 크게 보기 (W05-N-1) : 왼쪽 큰 사진 + 사진 줄, 오른쪽 = 그 사진이 속한 기록 ===== */
+  var $v = $('#phViewer'), list = [], cur = 0, lastFocus = null;
+  function item(a) {
+    var $a = $(a);
+    return { src: $a.attr('href'), label: String($a.data('label') || ''), at: String($a.data('at') || ''), from: String($a.data('src') || ''), $rec: $a.closest('.tl-visit') };
   }
-  fitTimeline();
-  $(window).on('resize load', fitTimeline);                                         // 글꼴 · 사진을 다 읽으면 위쪽 높이가 바뀔 수 있다
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitTimeline);
-  $(document).on('click', '#btnCheckForm, #btnTransfer, .to-transfer, [data-close]', function () { setTimeout(fitTimeline, 260); });
+  function recPhotos($rec) { return $rec.find('.p-photos .ph').map(function () { return item(this); }).get(); }
+  function allPhotos() { return $('#timeline .tl-visit .p-photos .ph').map(function () { return item(this); }).get(); }
+  function scrollToEl($el) { $scroller.animate({ scrollTop: $scroller.scrollTop() + $el.offset().top - $scroller.offset().top - 80 }, 250); }
+
+  function show(i) {
+    cur = Math.max(0, Math.min(list.length - 1, i));
+    var it = list[cur], $r = it.$rec;
+    $('#vImg').show().attr({ src: it.src, alt: it.label || '현장 사진' });
+    $('#vLabel').text(it.label || '현장 사진');
+    $('#vCount').text((cur + 1) + ' / ' + list.length);
+    $('#vOrig').attr('href', it.src);
+    $('#vWhen').text($r.data('when') || '');
+    $('#vBadge').empty().append($r.find('.p-head .badge').first().clone());
+    $('#vHead').text($r.data('head') || '');
+    var memo = $.trim($r.find('.p-memo .m-text').text()), voice = $r.find('details.p-voice').length > 0;
+    $('#vMemo').text(memo).toggle(!!memo);
+    $('#vVoice').toggle(voice);
+    $('#vMemoWrap, #vMemoHr').toggle(!!memo || voice);
+    $('#vThis').text('이 사진' + (it.label ? ' · ' + it.label : ''));
+    $('#vAt').text([it.at.length >= 16 ? it.at.substring(5, 16) + ' 촬영' : '', it.from].filter(Boolean).join(' · '));
+    var $chips = $r.find('.p-result .chk-row-v .chip, .p-result .add-row-v .chip').clone();
+    $('#vChips').empty().append($chips);
+    $('#vChkWrap').toggle($chips.length > 0);
+    $('#vThumbs button').removeClass('on').eq(cur).addClass('on').each(function () { this.scrollIntoView({ block: 'nearest', inline: 'nearest' }); });
+    $('#vPrev').prop('disabled', cur === 0);
+    $('#vNext').prop('disabled', cur === list.length - 1);
+  }
+  $('#vImg').on('error', function () { $(this).hide(); });   /* 사진을 못 읽으면 바탕만 */
+  function openViewer(items, start) {
+    if (!items.length) return;
+    list = items; lastFocus = document.activeElement;
+    $('#vThumbs').empty().append(list.map(function (it, i) {
+      return $('<button type="button"></button>').attr('aria-label', (i + 1) + '번째 사진' + (it.label ? ' · ' + it.label : '')).data('i', i)
+        .append($('<img alt="" loading="lazy">').on('error', function () { $(this).hide(); }).attr('src', it.src));
+    }));
+    $v.prop('hidden', false);
+    show(start || 0);
+    $('#vClose').trigger('focus');
+  }
+  function closeViewer() {
+    if ($v.prop('hidden')) return;
+    $v.prop('hidden', true);
+    $('#vImg').attr('src', '');
+    if (lastFocus) $(lastFocus).trigger('focus');
+  }
+
+  /* 카드 사진 = 그 기록의 사진만, 오른쪽 사진 칸 · [모두 크게 보기] = 건물 사진 전체. Ctrl · Shift 클릭은 원래대로 새 탭 */
+  $(document).on('click', '.p-photos .ph', function (e) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    var $rec = $(this).closest('.tl-visit');
+    openViewer(recPhotos($rec), $rec.find('.p-photos .ph').index(this));
+  });
+  $(document).on('click', '#allPhotos .ph', function (e) {
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    var all = allPhotos(), href = $(this).attr('href'), at = 0;
+    $.each(all, function (i, it) { if (it.src === href) { at = i; return false; } });
+    openViewer(all, at);
+  });
+  $('#btnAllPhotos').on('click', function () { openViewer(allPhotos(), 0); });
+  $('#vPrev').on('click', function () { show(cur - 1); });
+  $('#vNext').on('click', function () { show(cur + 1); });
+  $('#vThumbs').on('click', 'button', function () { show($(this).data('i')); });
+  $('#vClose').on('click', closeViewer);
+  $v.on('click', function (e) { if (e.target === this) closeViewer(); });
+  $(document).on('keydown', function (e) {
+    if ($v.prop('hidden')) return;
+    if (e.key === 'Escape') closeViewer();
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); show(cur - 1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); show(cur + 1); }
+  });
+  /* [타임라인에서 보기] : 창을 닫고 그 기록으로 이동해 잠깐 강조. [녹취록 펼쳐 보기] : 그 기록의 녹취록을 펼친다 */
+  function goRecord(openVoice) {
+    var $r = list[cur] && list[cur].$rec;
+    closeViewer();
+    if (!$r || !$r.length) return;
+    $('#tlFilter button[data-f="all"]').trigger('click');
+    if (openVoice) $r.find('details.p-voice').prop('open', true);
+    scrollToEl($r);
+    var $p = $r.find('.ah-post').removeClass('flash-on');
+    setTimeout(function () { $p.addClass('flash-on'); }, 10);
+  }
+  $('#vGoTl').on('click', function () { goRecord(false); });
+  $('#vVoice').on('click', function () { goRecord(true); });
 });

@@ -25,6 +25,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import itgeo.dao.AiReportDAO;
 import itgeo.report.HwpxReportWriter;
 import itgeo.report.PdfReportWriter;
+import itgeo.report.ReportMap;
+import itgeo.to.NearbyTO;
+import itgeo.to.ResidentCountTO;
+import itgeo.to.ResidentTO;
+import itgeo.to.TimelineTO;
 import itgeo.to.AiReportTO;
 import itgeo.to.AnalysisCriteriaTO;
 import itgeo.to.ArchiveDetailTO;
@@ -46,15 +51,15 @@ public class AiReportService {
 
 	public static final List<String> FORMATS = List.of("PDF", "HWPX");
 
-	/** LLM 이 채울 본문 칸 (JSON 키 → 제목) */
-	static final String[][] SECTIONS = {
-			{ "overview", "1. 조사 개요" },
-			{ "progress", "2. 현장조사 경과" },
-			{ "factors", "3. 취약 요인 확인 결과" },
-			{ "photos", "4. 현장 사진 판독" },          // 2026-11-30 : 앱 사진을 AI 가 보고 "보이는 것"만 (단정 금지)
-			{ "living", "5. 거주 환경 및 지원 필요 사항" },
-			{ "opinion", "6. 종합 의견 및 후속 조치" },
-	};
+	/**
+	 * 본문 칸 제목 (HWPX · 미리보기 조각에서 쓰는 순서). 2026-12-02 : AI 는 짧은 조각(JSON)만 쓰고, PDF 는 한 장 브리핑형으로 그린다.
+	 * AI JSON 키 : summary · progress · findings[] · photoNotes[{no, note}] · living · opinion · actions[]
+	 */
+	static final String[] HEADINGS = {
+			"1. 한눈에 보기", "2. 현장조사 경과", "3. 현장 확인 내용", "4. 현장 사진 판독", "5. 거주 환경 및 지원 필요 사항", "6. 종합 의견 및 후속 조치" };
+
+	/** 보고서 표에 넣는 우선 확인 가구 수 (가점 순) */
+	static final int HH_MAX = 5;
 
 	private static final ObjectMapper JSON = new ObjectMapper();
 	private static final DateTimeFormatter DOT = DateTimeFormatter.ofPattern("yyyy.MM.dd");
@@ -74,10 +79,19 @@ public class AiReportService {
 	/** 사진 판독 : 보고서 한 번에 보내는 사진 수 · 한 기록에서 고르는 수 · 파일 크기 상한 (앱은 1280px · JPEG 70% 로 줄여 보냄) */
 	static final int PHOTO_MAX = 8, PHOTO_PER_RECORD = 4, PHOTO_MAX_BYTES = 4 * 1024 * 1024;
 
-	/** LLM 에 보내는 사진 1장 : 번호(프롬프트의 "사진 #n") · 어느 기록인지(recs 순서) · 라벨 · data URL */
+	/** LLM 에 보내는 사진 1장 : 번호(프롬프트의 "사진 #n") · 어느 기록인지(recs 순서) · 라벨 · data URL · 파일 · 방문 일시 */
 	static class PhotoRef {
-		int no; int recIdx; long recordId; String label; String dataUrl;
+		int no; int recIdx; long recordId; String label; String dataUrl; Path file; String date;
 	}
+
+	@Autowired
+	MapService mapService;
+
+	@Autowired
+	ResidentService residentService;
+
+	@Autowired
+	ReportMap reportMap;
 
 	@Autowired
 	PdfReportWriter pdfWriter;
@@ -162,15 +176,225 @@ public class AiReportService {
 		rp.getFacts().add(new String[] { "현장 사진 판독", photoAll == 0 ? "사진 없음"
 				: "사진 " + photos.size() + "장 AI 판독" + (photos.size() < photoAll ? " (전체 " + photoAll + "장 중 최근 사진)" : "") + " · 보이는 것만 적은 참고 의견으로 현장 재확인 필요" });
 
+		// ===== 한 장 브리핑형 (2026-12-02) : 그림 · 숫자는 DB 에서 바로, AI 는 짧은 문장만 =====
+		rp.setPlace(place);
+		rp.setAddr(nvl(b.getAddr()));
+		rp.setUseText(nvl(b.getUseNm(), "용도 미상") + floors(b));
+		rp.setSavedScore(d.getSavedScore());
+		rp.setAdjustedScore(d.getAdjustedScore());
+		rp.setAdjText(d.getAdjText());
+		rp.setStatusTitle(d.getStatusTitle());
+		rp.getChips().add(new String[] { "현장 확인", recs.size() + "회" });
+		rp.getChips().add(new String[] { "현장 사진", photoAll + "장" });
+		rp.getChips().add(new String[] { "부서 이관", blank(d.getTransferDept()) ? "없음" : d.getTransferDept() });
+		rp.getChips().add(new String[] { "사전 탐지 요인", blank(d.getDetectedText()) ? "없음" : d.getDetectedText() });
+		rp.setMapImg(reportMap.image(b.getLng(), b.getLat()));
+		fillNearby(rp, mapService.getNearbyList(bldId, b.getLng(), b.getLat(), ReportMap.RADIUS_M));
+		fillSteps(rp, d);
+		fillHouseholds(rp, d.getResidents(), residentService.getResidentList(bldId));
+
 		List<String> images = new ArrayList<>();
 		for (PhotoRef p : photos) images.add(p.dataUrl);
 		String answer = llmService.chat(systemPrompt(), userPrompt(d, place, recs, photos, photoAll), images);
-		List<AiReportTO.Section> secs = sections(answer);
-		if (photos.isEmpty())   // 보낸 사진이 없으면 AI 문장 대신 고정 문구
-			for (int i = 0; i < secs.size(); i++)
-				if (secs.get(i).getHeading().startsWith("4. 현장 사진")) secs.set(i, new AiReportTO.Section(secs.get(i).getHeading(), photoAll == 0 ? "현장 사진 없음." : "사진 파일을 읽지 못해 판독하지 않음."));
-		rp.setSections(secs);
+		apply(rp, answer, photos, photoAll);
 		return rp;
+	}
+
+	/** 주변 건물 : 이름(없으면 지번)이 같은 동은 가장 가까운 하나만, 6개까지. 용도 구성은 반경 안 전체 */
+	static void fillNearby(AiReportTO rp, List<NearbyTO> list) {
+		java.util.Set<String> seen = new java.util.HashSet<>();
+		Map<String, Integer> mix = new java.util.LinkedHashMap<>();
+		for (NearbyTO n : list) {
+			String use = useGroup(n.getUseNm());
+			if (use != null) mix.merge(use, 1, Integer::sum);
+			String name = blank(n.getBldNm()) ? shortAddr(n.getAddr()) : n.getBldNm().trim();
+			if (blank(name) || rp.getNearby().size() >= 6 || !seen.add(name.replaceAll("\\s*\\d+동$", ""))) continue;
+			rp.getNearby().add(new String[] { name, nvl(n.getUseNm(), "용도 미상"), n.getDist() + "m" });
+		}
+		StringBuilder sb = new StringBuilder();
+		mix.entrySet().stream().sorted((a, c) -> c.getValue() - a.getValue()).limit(4)
+				.forEach(e -> sb.append(sb.length() > 0 ? " · " : "").append(e.getKey()).append(' ').append(e.getValue()));
+		rp.setNearbyMix(list.isEmpty() ? "반경 " + ReportMap.RADIUS_M + "m 안에 다른 건물 없음" : "반경 " + ReportMap.RADIUS_M + "m 안 " + list.size() + "동 : " + sb);
+	}
+
+	/** 용도 묶기 : 제1종 · 제2종 근린생활시설 → 근린생활시설. 없으면 null (세지 않음) */
+	static String useGroup(String use) {
+		if (blank(use)) return null;
+		return use.contains("근린생활") ? "근린생활시설" : use.trim();
+	}
+
+	/**
+	 * 경과 막대 : 분석 저장 · 현장 확인 · 부서 전달을 오래된 순으로. 같은 날 현장 확인 여러 번은 한 칸("현장 확인 3회").
+	 * 7칸이 넘으면 첫 칸 + 최근 6칸. 날짜는 MM.dd, 마지막 칸과 연도가 다르면 yy.MM.dd
+	 */
+	static void fillSteps(AiReportTO rp, ArchiveDetailTO d) {
+		List<TimelineTO> items = new ArrayList<>();
+		for (TimelineTO t : d.getTimeline())
+			if (TimelineTO.SAVE.equals(t.getKind()) || TimelineTO.VISIT.equals(t.getKind()) || TimelineTO.SEND.equals(t.getKind())) items.add(t);
+		Map<String, Integer> order = Map.of(TimelineTO.SAVE, 0, TimelineTO.VISIT, 1, TimelineTO.SEND, 2);
+		items.sort(Comparator.comparing((TimelineTO t) -> nvl(t.getAt()))
+				.thenComparing(t -> order.get(t.getKind()))
+				.thenComparingInt(TimelineTO::getVisitNo));
+
+		// 같은 날 · 같은 종류끼리 묶기
+		List<List<TimelineTO>> groups = new ArrayList<>();
+		for (TimelineTO t : items) {
+			List<TimelineTO> last = groups.isEmpty() ? null : groups.get(groups.size() - 1);
+			if (last != null && TimelineTO.VISIT.equals(t.getKind()) && TimelineTO.VISIT.equals(last.get(0).getKind())
+					&& nvl(t.getAt()).length() >= 10 && nvl(last.get(0).getAt()).startsWith(t.getAt().substring(0, 10))) last.add(t);
+			else groups.add(new ArrayList<>(List.of(t)));
+		}
+		if (groups.size() > 7) {
+			List<List<TimelineTO>> keep = new ArrayList<>();
+			keep.add(groups.get(0));
+			keep.addAll(groups.subList(groups.size() - 6, groups.size()));
+			groups = keep;
+		}
+		int lastYear = groups.isEmpty() ? 0 : groups.get(groups.size() - 1).get(0).getYearOf();
+		for (List<TimelineTO> g : groups) {
+			TimelineTO t = g.get(0);
+			String what, sub;
+			switch (t.getKind()) {
+				case TimelineTO.SAVE: what = "분석 저장"; sub = "보관함"; break;
+				case TimelineTO.SEND: what = nvl(t.getTransfer().getDeptNm(), "부서") + " 전달"; sub = nvl(t.getTransfer().getReqType()); break;
+				default:
+					if (g.size() == 1) {
+						what = t.getVisitNo() + "회차 " + t.getRecord().getResultLabel();
+						sub = join(" ", t.getRecord().getUserNm(), t.getRecord().getRankNm());
+					} else {
+						what = "현장 확인 " + g.size() + "회";
+						sub = t.getVisitNo() + " ~ " + g.get(g.size() - 1).getVisitNo() + "회차";
+					}
+			}
+			String day = t.getYearOf() > 0 && t.getYearOf() != lastYear ? String.valueOf(t.getYearOf()).substring(2) + "." + t.getDotDate() : t.getDotDate();
+			rp.getSteps().add(new String[] { day, what, sub });
+		}
+	}
+
+	/** 거주 가구 : 요약 한 줄 + 가점 순 상위 HH_MAX 가구 (가점 0 은 뺌). 이름 · 생년월일은 화면과 같이 가린 값만 (ResidentService 가 가림), 동 · 호수는 넣지 않는다 */
+	static void fillHouseholds(AiReportTO rp, ResidentCountTO c, List<ResidentTO> list) {
+		if (c == null || c.getHhCnt() == 0) {
+			rp.setHhSummary("거주 가구 정보 없음");
+			return;
+		}
+		String s = c.getHhCnt() + "가구 · " + c.getMbrCnt() + "명 · 취약 가구 " + c.getVulnHh();
+		rp.setHhSummary(blank(c.getSummary()) ? s : s + " · " + c.getSummary());
+		int rank = 0;
+		for (ResidentTO r : list) {
+			if (rank >= HH_MAX || r.getPriority() <= 0) break;
+			rank++;
+			String hh = join(" · ", r.getHhMbrCnt() == null ? null : r.getHhMbrCnt() + "인", r.getMaxAge() == null ? null : "최고 " + r.getMaxAge() + "세");
+			List<String> tags = new ArrayList<>(r.getTags());
+			for (String bn : r.getBenefits()) tags.add(bn + "(수급 확인용)");
+			rp.getHouseholds().add(new String[] {
+					String.valueOf(rank),
+					blank(r.getResFlr()) ? "-" : r.getResFlr().trim().matches("[0-9]+") ? r.getResFlr().trim() + "층" : r.getResFlr().trim(),
+					join(" · ", r.getHeadNm(), r.getBirthDay()),
+					blank(hh) ? "-" : hh,
+					r.getPriority() + "점",
+					tags.isEmpty() ? "-" : String.join(" · ", tags),
+					r.getPrograms().isEmpty() ? "-" : String.join(" · ", r.getPrograms()),
+					welfareLink(r) });
+		}
+	}
+
+	/** 복지 연계 칸 = 원본 값 그대로 (CLAUDE.md 5-1 : 지원연계 → 처리결과 → "이력 없음", map-panel.js 와 같은 규칙) */
+	static String welfareLink(ResidentTO r) {
+		if (!blank(r.getSupportType())) return r.getSupportType() + " 연계";
+		if (!blank(r.getDetectResult())) return r.getDetectResult();
+		return "이력 없음";
+	}
+
+	/** "서울특별시 구로구 가리봉동 152-13" → "가리봉동 152-13" */
+	static String shortAddr(String addr) {
+		String a = nvl(addr).replace("서울특별시 ", "");
+		int gu = a.indexOf("구 ");
+		return gu >= 0 ? a.substring(gu + 2) : a;
+	}
+
+	/** AI 응답(JSON) → 브리핑 칸 + HWPX 용 본문 6칸. JSON 이 아니면 전체를 종합 의견으로 */
+	static void apply(AiReportTO rp, String answer, List<PhotoRef> photos, int photoAll) {
+		JsonNode n = LlmService.extractJson(answer);
+		if (n == null || !n.isObject()) {
+			rp.setOpinion(answer == null ? "" : answer.trim());
+			rp.getSections().add(new AiReportTO.Section("종합 의견", rp.getOpinion()));
+			return;
+		}
+		rp.setSummary(text(n.get("summary")));
+		rp.setFindings(list(n.get("findings")));
+		rp.setOpinion(text(n.get("opinion")));
+		rp.setActions(list(n.get("actions")));
+		Map<Integer, String> notes = new HashMap<>();
+		JsonNode pn = n.get("photoNotes");
+		if (pn != null && pn.isArray())
+			for (JsonNode x : pn) if (x.hasNonNull("no")) notes.put(x.get("no").asInt(), text(x.get("note")));
+		for (PhotoRef p : photos) {
+			AiReportTO.Photo ph = new AiReportTO.Photo();
+			ph.setNo(p.no);
+			ph.setImg(thumb(p.file));
+			ph.setNote(nvl(notes.get(p.no), "판독 내용 없음"));
+			ph.setDate(p.date);
+			ph.setLabel(p.label);
+			if (ph.getImg() != null) rp.getPhotos().add(ph);
+		}
+
+		// HWPX · 미리보기 조각용 6칸 (같은 내용을 글로)
+		StringBuilder photoText = new StringBuilder();
+		for (PhotoRef p : photos) photoText.append(photoText.length() > 0 ? "\n" : "").append("- 사진 #").append(p.no)
+				.append(blank(p.label) ? "" : " (" + p.label + ")").append(" : ").append(nvl(notes.get(p.no), "판독 내용 없음"));
+		StringBuilder living = new StringBuilder(text(n.get("living")));
+		if (!blank(rp.getHhSummary())) living.append(living.length() > 0 ? "\n" : "").append("- 거주 가구 : ").append(rp.getHhSummary());
+		for (String[] h : rp.getHouseholds())
+			living.append("\n- 우선 확인 ").append(h[0]).append(" : ").append(h[1]).append(" · ").append(h[2]).append(" · ").append(h[3])
+					.append(" · 가점 ").append(h[4]).append(" · ").append(h[5]).append(" · 복지 연계 ").append(h[7]);
+		StringBuilder opinion = new StringBuilder(nvl(rp.getOpinion()));
+		for (String a : rp.getActions()) opinion.append(opinion.length() > 0 ? "\n" : "").append("- ").append(a);
+		String[] bodies = {
+				rp.getSummary(), text(n.get("progress")), bullets(rp.getFindings()),
+				photos.isEmpty() ? (photoAll == 0 ? "현장 사진 없음." : "사진 파일을 읽지 못해 판독하지 않음.") : photoText.toString(),
+				living.toString(), opinion.toString() };
+		for (int i = 0; i < HEADINGS.length; i++) rp.getSections().add(new AiReportTO.Section(HEADINGS[i], blank(bodies[i]) ? "해당 내용 없음." : bodies[i].trim()));
+	}
+
+	private static String text(JsonNode v) {
+		if (v == null || v.isNull()) return "";
+		return v.isArray() ? bullets(list(v)) : v.asText().trim();
+	}
+
+	private static List<String> list(JsonNode v) {
+		List<String> out = new ArrayList<>();
+		if (v == null || v.isNull()) return out;
+		if (v.isArray()) { for (JsonNode x : v) if (!blank(x.asText())) out.add(x.asText().trim().replaceFirst("^[-·•]\\s*", "")); }
+		else for (String line : v.asText().split("\\r?\\n")) if (!blank(line)) out.add(line.trim().replaceFirst("^[-·•]\\s*", ""));
+		return out;
+	}
+
+	private static String bullets(List<String> items) {
+		StringBuilder sb = new StringBuilder();
+		for (String s : items) sb.append(sb.length() > 0 ? "\n" : "").append("- ").append(s);
+		return sb.toString();
+	}
+
+	/** 보고서에 넣을 사진 : 긴 변 900px 이하 JPEG 로 줄인다 (PDF 크기). 못 읽으면 null */
+	static String thumb(Path f) {
+		if (f == null) return null;
+		try {
+			java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(f.toFile());
+			if (src == null) return null;
+			int w = src.getWidth(), h = src.getHeight(), max = 900;
+			double k = Math.min(1.0, (double) max / Math.max(w, h));
+			int tw = Math.max(1, (int) Math.round(w * k)), th = Math.max(1, (int) Math.round(h * k));
+			java.awt.image.BufferedImage dst = new java.awt.image.BufferedImage(tw, th, java.awt.image.BufferedImage.TYPE_INT_RGB);
+			java.awt.Graphics2D g = dst.createGraphics();
+			g.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION, java.awt.RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+			g.drawImage(src, 0, 0, tw, th, null);
+			g.dispose();
+			java.io.ByteArrayOutputStream os = new java.io.ByteArrayOutputStream();
+			javax.imageio.ImageIO.write(dst, "jpg", os);
+			return "data:image/jpeg;base64," + java.util.Base64.getEncoder().encodeToString(os.toByteArray());
+		} catch (IOException | RuntimeException e) {
+			return null;
+		}
 	}
 
 	/** 판독에 보낼 사진 고르기 : 최근 기록부터, 기록당 PHOTO_PER_RECORD 장, 모두 PHOTO_MAX 장. 번호는 오래된 기록 → 최근 순으로 다시 매긴다 */
@@ -188,6 +412,8 @@ public class AiReportService {
 				ref.recordId = r.getRecordId();
 				ref.label = p.getLabel();
 				ref.dataUrl = url;
+				ref.file = mobileService.photoPath(p);
+				ref.date = r.getVisitedAt();
 				out.add(ref);
 				n++;
 			}
@@ -299,26 +525,34 @@ public class AiReportService {
 
 	// ---------- LLM ----------
 
+	/**
+	 * 2026-12-02 : 보고서가 글 위주라는 피드백 → 지도 · 표 · 사진은 서버가 DB 로 채우고, AI 는 짧은 조각만 쓴다.
+	 * 거주 가구는 숫자 요약만 보낸다 (이름 · 생년월일 · 동호수는 AI 에 보내지 않음, 보고서 표는 서버가 가린 값으로 채움).
+	 */
 	static String systemPrompt() {
-		StringBuilder keys = new StringBuilder();
-		for (String[] s : SECTIONS) keys.append("  \"").append(s[0]).append("\": \"").append(s[1].substring(3)).append("\",\n");
 		return String.join("\n",
-				"너는 서울시 구청의 취약 주거 '현장 확인보고서'를 쓰는 행정 보조 도구다.",
-				"한 시설에 대해 쌓인 현장조사이력(방문 일시, 담당자, 방문 결과, 사전 탐지 요인 확인, 관찰 메모, 모바일 앱의 항목별 취약점수 · 녹취록)과",
-				"부서 이관 · 인수인계 내용을 읽고 보고서 본문을 쓴다.",
+				"너는 서울시 구청의 취약 주거 '현장 확인 브리핑'에 들어갈 짧은 문장을 쓰는 행정 보조 도구다.",
+				"지도 · 주변 건물 · 거주 가구 표 · 경과 막대 · 사진은 시스템이 따로 넣는다. 너는 아래 칸의 문장만 짧게 쓴다.",
+				"입력 = 한 시설에 쌓인 현장조사이력(방문 일시, 방문 결과, 사전 탐지 요인 확인, 관찰 메모, 모바일 앱의 항목별 취약점수 · 녹취록), 부서 이관 · 인수인계, 거주 가구 숫자 요약.",
 				"규칙:",
-				"- 한국어 공문서 문체 ('~함', '~임', '~필요함'). 항목은 줄바꿈과 '- ' 로 나눠도 된다.",
+				"- 한국어 공문서 문체 ('~함', '~임', '~필요함'). 길게 쓰지 않는다. 한 항목은 한 줄(40자 안팎).",
 				"- 입력에 없는 사실을 지어내지 않는다. 기록끼리 다르면 날짜를 밝혀 변화로 적는다. 추정은 '~로 보임'으로 구분한다.",
-				"- 사람 이름, 연락처, 주민등록번호 등 개인을 특정할 수 있는 정보는 쓰지 않는다. 담당자는 '담당자', 거주자는 '거주자'로 적는다.",
+				"- 사람 이름, 연락처, 주민등록번호 등 개인을 특정할 수 있는 정보는 쓰지 않는다. 담당자는 '담당자', 거주자는 '거주자'로 적는다. 녹취록에 이름이 나와도 옮기지 않는다.",
 				"- 항목별 취약점수는 1(양호) ~ 5(위험)이며 4점 이상은 주의 항목이다.",
-				"- 현장 사진이 함께 오면 '현장 사진 판독' 칸에 사진마다 '사진 #번호 (라벨): 보이는 것'을 적는다. 예) 벽면 하단에 곰팡이로 보이는 검은 얼룩, 천장 누수 흔적, 벽 균열, 통로 적치물, 전기장판 · 난로 사용.",
-				"  보이는 것만 적고 단정하지 않는다 ('~로 보임', '~의심, 현장 재확인 필요'). 사진으로 알 수 없는 것(원인, 위생 상태 판정, 거주자 건강)은 추정하지 않는다.",
-				"  사람 얼굴 · 신체, 서류 · 화면의 글자, 차량 번호처럼 개인을 알아볼 수 있는 내용은 적지 않는다. 사진에서 본 점이 취약 요인과 관련되면 3 · 6 번 칸에도 짧게 반영한다.",
 				"- 취약도 점수는 우선 확인할 건물을 고르기 위한 상대 점수다. '위험 건물', '위험 확률'로 단정하지 말고 '우선확인 후보', '환산 점수'처럼 입력에 적힌 의미 그대로 쓴다.",
-				"- 아래 키를 가진 JSON 객체 하나만 출력한다. 값은 모두 문자열이다. 설명 문장이나 코드 블록 표시는 넣지 않는다.",
+				"- 사진 판독(photoNotes) : 사진마다 한 줄. '보이는 것 → ~ 의심됨' 꼴. 예) '벽면 하단 검은 얼룩 → 곰팡이 의심됨', '천장 모서리 번진 자국 → 누수 의심됨', '통로에 짐이 쌓임 → 대피 동선 막힘 의심됨'.",
+				"  보이는 것만 근거로 하고 단정하지 않는다. 사진으로 알 수 없는 것(원인, 위생 판정, 거주자 건강)은 쓰지 않는다. 사람 얼굴 · 신체, 서류 · 화면 글자, 차량 번호는 적지 않는다.",
+				"- 아래 키를 가진 JSON 객체 하나만 출력한다. 설명 문장이나 코드 블록 표시는 넣지 않는다.",
 				"{",
-				keys.toString().replaceAll(",\n$", ""),
-				"}");
+				"  \"summary\": \"한눈에 보기 : 이 시설의 상황을 2 ~ 3문장으로 (무엇이 의심돼 몇 번 확인했고 지금 어떤 상태인지)\",",
+				"  \"progress\": \"현장조사 경과 : 날짜별 변화를 2 ~ 4줄, 줄마다 '- ' 로 시작\",",
+				"  \"findings\": [\"현장에서 확인된 것 한 줄씩, 3 ~ 5개 (사전 탐지 요인이 맞았는지 · 새로 발견한 것 · 항목 점수 4점 이상)\"],",
+				"  \"photoNotes\": [{\"no\": 1, \"note\": \"보이는 것 → ~ 의심됨\"}],",
+				"  \"living\": \"거주 환경 및 지원 필요 사항 1 ~ 2줄 (거주 가구 숫자 요약 · 필요한 지원 기록을 근거로)\",",
+				"  \"opinion\": \"종합 의견 2 ~ 3문장\",",
+				"  \"actions\": [\"후속 조치 한 줄씩, 2 ~ 3개 (누가 · 무엇을)\"]",
+				"}",
+				"사진이 없으면 photoNotes 는 빈 배열 [] 로 둔다.");
 	}
 
 	static String userPrompt(ArchiveDetailTO d, String place, List<RecordTO> recs) {
@@ -370,11 +604,17 @@ public class AiReportService {
 				u.append("- ").append(t.getCreatedAt()).append(' ').append(t.getDeptNm()).append(' ').append(t.getReqType())
 						.append(" (").append("REPLIED".equals(t.getStatus()) ? "회신 완료" : "회신 대기").append(")\n");
 		}
+		// 거주 가구 : 숫자 요약만 (2026-12-02). 이름 · 생년월일 · 동호수는 보내지 않는다
+		ResidentCountTO rc = d.getResidents();
+		if (rc != null && rc.getHhCnt() > 0)
+			u.append("\n[거주 가구 요약] ").append(rc.getHhCnt()).append("가구 · ").append(rc.getMbrCnt()).append("명 · 취약 가구(가점 10 이상) ").append(rc.getVulnHh())
+					.append(blank(rc.getSummary()) ? "" : " · " + rc.getSummary()).append('\n');
+		else u.append("\n[거주 가구 요약] 정보 없음\n");
 		if (!d.getMemos().isEmpty()) {
 			u.append("\n[인수인계 메모]\n");
 			for (MemoTO m : d.getMemos()) u.append("- ").append(m.getCreatedAt()).append(' ').append(m.getMemo()).append('\n');
 		}
-		if (photos.isEmpty()) u.append("\n[현장 사진] ").append(photoAll == 0 ? "없음" : "파일을 읽지 못해 첨부하지 않음").append(" ('현장 사진 판독' 칸은 비워 둘 것)\n");
+		if (photos.isEmpty()) u.append("\n[현장 사진] ").append(photoAll == 0 ? "없음" : "파일을 읽지 못해 첨부하지 않음").append(" (photoNotes 는 [] 로 둘 것)\n");
 		else u.append("\n[현장 사진] 이 메시지에 붙인 이미지 ").append(photos.size()).append("장. 붙인 순서 = 사진 #1, #2 … (위 현장조사이력의 '첨부' 번호)")
 				.append(photos.size() < photoAll ? ", 전체 " + photoAll + "장 중 최근 기록의 사진만" : "").append('\n');
 		return u.toString();
@@ -387,28 +627,6 @@ public class AiReportService {
 			return AnalysisCriteriaTO.modelBConfig() ? " · 산식 정보 없이 저장된 기존 점수 (지금 화면의 환산 점수와 다른 기준일 수 있음)" : "";
 		}
 		return AnalysisCriteriaTO.modelBConfig() ? " · 보관함 미저장, 현재 점수 모델 B 환산 점수" : "";
-	}
-
-	/** LLM 응답(JSON) → 본문 칸. JSON 이 아니면 전체를 "종합 의견" 한 칸으로 */
-	static List<AiReportTO.Section> sections(String answer) {
-		List<AiReportTO.Section> out = new ArrayList<>();
-		JsonNode n = LlmService.extractJson(answer);
-		if (n != null && n.isObject()) {
-			for (String[] s : SECTIONS) {
-				JsonNode v = n.get(s[0]);
-				String body = v == null || v.isNull() ? "" : v.isArray() ? joinArray(v) : v.asText();
-				out.add(new AiReportTO.Section(s[1], blank(body) ? "해당 내용 없음." : body.trim()));
-			}
-			return out;
-		}
-		out.add(new AiReportTO.Section("종합 의견", answer == null ? "" : answer.trim()));
-		return out;
-	}
-
-	private static String joinArray(JsonNode v) {
-		StringBuilder sb = new StringBuilder();
-		for (JsonNode x : v) { if (sb.length() > 0) sb.append('\n'); sb.append("- ").append(x.asText()); }
-		return sb.toString();
 	}
 
 	// ---------- 공통 ----------

@@ -242,10 +242,6 @@
 	<!-- 격자 묶음 (살피구로 AnalysisService.clusters() 와 같은 결과를 SQL 로)
 	     bbox 로 먼저 거르고(idx_building_coords), 칸 = FLOOR(lng/cell), FLOOR(lat/cellLat).
 	     hist = 점수 구간별 건물 수 (80+, 60~79, 40~59, 40 미만), risk_count = scoreMin 이상 -->
-	<!-- clusterAll (모델 B · 우선확인 후보만, 2026-11-27) : 후보만 고르면 칸 안 건물이 전부 80점 이상이라 링이 늘 빨강 한 색이었다.
-	     그래서 이때는 후보 조건만 빼고(나머지 조건 · 지역은 그대로) 칸 안 분석 대상 전체를 읽는다 (CLAUDE.md 도넛 규칙과 같게) :
-	     가운데 숫자(size) = 칸 안 전체 건물 수, 링 색 비율(h_*) = 전체, 빨간 배지(risk_count) = 우선확인 후보 수(목록 · 구 합과 같은 수),
-	     도넛 위치 = 후보들의 평균. 후보가 없는 칸은 그리지 않는다 -->
 	<select id="getClusterList" parameterType="itgeo.to.AnalysisCriteriaTO" resultType="itgeo.to.ClusterTO">
 		SELECT FLOOR(t.lng / #{cell})    ix
 		     , FLOOR(t.lat / #{cellLat}) iy
@@ -375,6 +371,22 @@
 	<!-- 건물의 구 (구청 계정 관할 확인용, 15단계 A). 없는 건물이면 null -->
 	<select id="getBuildingSgg" parameterType="String" resultType="String">
 		SELECT b.sgg_cd FROM building b WHERE b.bld_id = #{bldId}
+	</select>
+
+	<!-- AI 현장 확인보고서 "주변 건물" (2026-12-02) : 대상 건물에서 반경 #{radius}m 안 건물, 가까운 순 (대상 건물 제외).
+	     좌표 범위로 먼저 거르고(idx_building_coords) 실제 거리로 다시 거른다. 1° 위도 ≈ 111km, 경도는 cos(37.5°) 를 곱한 값 -->
+	<select id="getNearbyList" parameterType="map" resultType="itgeo.to.NearbyTO">
+		SELECT x.* FROM (
+		SELECT b.bld_id, b.bld_nm, b.use_nm, b.addr
+		     , ROUND(ST_Distance_Sphere(POINT(b.lng, b.lat), POINT(#{lng}, #{lat}))) dist
+		  FROM building b
+		 WHERE b.lat BETWEEN #{lat} - #{dLat} AND #{lat} + #{dLat}
+		   AND b.lng BETWEEN #{lng} - #{dLng} AND #{lng} + #{dLng}
+		   AND b.bld_id &lt;&gt; #{bldId}
+		) x
+		 WHERE x.dist &lt;= #{radius}
+		 ORDER BY x.dist, x.bld_id
+		 LIMIT 300
 	</select>
 
 </mapper>

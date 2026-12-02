@@ -55,13 +55,23 @@ public class FieldController {
 	}
 
 	// GET calendar.do : 업무 캘린더 (진행중 + 완료 리스트 정보를 달력 화면에 넘긴다)
+	// 현황관리 전용 계정(2026-12-01, 시청 demo) : 구청 demo 계정들의 리스트 · 일정을 보기만 한다. calendar.do?gu= 로 구 하나만
 	@GetMapping("calendar.do")
-	public String calendar(HttpSession session, Model model) {
+	public String calendar(@RequestParam(value = "gu", required = false) String pickGu, HttpSession session, Model model) {
 		long userId = userId(session);
 		String gu = userGu(session);
+		MemberTO m = (MemberTO) session.getAttribute("loginMember");
 		List<Object> lists = new ArrayList<>();
-		lists.addAll(fieldService.getFieldList(userId, gu, "doing", null, true));
-		lists.addAll(fieldService.getFieldList(userId, gu, "done", null, true));
+		if (m.isOverviewUser()) {
+			String picked = itgeo.service.DashboardService.scopeGu(m, pickGu);
+			lists.addAll(fieldService.getGuFieldList(picked, userId));      // 구청 demo 리스트 + 시청 demo 가 직접 만든 리스트 (2026-12-02)
+			model.addAttribute("readOnly", true);
+			model.addAttribute("pickedGu", picked == null ? "" : picked);
+			model.addAttribute("guCodes", itgeo.service.DashboardService.GU_CODES);
+		} else {
+			lists.addAll(fieldService.getFieldList(userId, gu, "doing", null, true));
+			lists.addAll(fieldService.getFieldList(userId, gu, "done", null, true));
+		}
 		model.addAttribute("lists", lists);
 		return "calendar";
 	}

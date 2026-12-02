@@ -8,6 +8,11 @@ import jakarta.servlet.http.HttpSession;
 
 public class LoginInterceptor implements HandlerInterceptor {
 
+	// 구청 = 현장조사, 시청 demo = 현황관리 (2026-12-01).
+	// 2026-12-02 다예 : 시청 demo(MemberTO.isOverviewUser)도 방문 리스트 · 보관함을 예전처럼 쓴다 (화면 · 저장 막지 않음).
+	//   저장은 늘 자기 계정(user_id) 기록에만 들어가므로 구청 계정 기록은 바뀌지 않는다.
+	//   대시보드 · 업무 캘린더는 그대로 구청 demo 계정들의 기록을 모아서 보여 준다 (캘린더에는 시청 demo 자기 일정도 같이).
+
 	@Override
 	public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler)
 			throws Exception {

@@ -30,6 +30,11 @@ public class MemberTO implements Serializable {
 		return sggCd != null && !sggCd.isBlank();
 	}
 
+	/** 시청 현황관리 전용 계정인지 (시연용 demo : 구청 demo 3개 계정의 기록을 모아서 보기만 한다, itgeo.common.DemoRole). JSP 에서는 ${loginMember.overviewUser} */
+	public boolean isOverviewUser() {
+		return itgeo.common.DemoRole.OVERVIEW_LOGIN.equals(loginId);
+	}
+
 	/** 소속 구 이름 (서울시청이면 빈 문자열) */
 	public String getGuName() {
 		if ("11530".equals(sggCd)) return "구로구";

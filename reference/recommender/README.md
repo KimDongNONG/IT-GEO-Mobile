@@ -24,6 +24,27 @@ IT-GEO 웹 서비스(Spring MVC)가 부르는 방문 추천 계산 서비스입�
 | `requirements-dev.txt` | 테스트용 (pytest, httpx) |
 | `requirements-analysis.txt` | 분석 · 노트북용은 여기에 설치하지 않고 1단계 폴더에서 다룬다는 안내 |
 
+## Docker 로 실행 (서버용)
+
+서버에서는 `.cmd` 대신 Docker 로 띄웁니다. 이 폴더에서 실행합니다.
+
+```
+docker compose up -d --build     # 이미지 만들고 실행
+docker compose ps                # STATUS 에 (healthy) 가 보이면 정상
+curl http://127.0.0.1:8765/health
+```
+
+| 파일 | 하는 일 |
+|---|---|
+| `Dockerfile` | python 3.13 이미지에 `requirements.txt` 만 설치하고 `app/` · `recommender_core/` 를 넣음 |
+| `compose.yaml` | 실행 설정. 이 서버 안(127.0.0.1:8765)으로만 공개, 꺼지면 자동으로 다시 실행, 상태 확인(/health) |
+| `.dockerignore` | 이미지에 넣지 않을 것 (가상환경 · 테스트 · 캐시) |
+
+- 데이터 업데이트 배치(`reference/pipeline`, 컨테이너 `bld-pipeline`, 포트 8000)와는 다른 컨테이너입니다.
+- DB 접속 정보나 API 키가 필요 없습니다. 환경변수는 제한 시간 · 후보 수 한도 두 개뿐이고 보통 바꾸지 않습니다.
+- 웹 서버 설정 `app.recommender.url` 은 기본값 `http://127.0.0.1:8765` 그대로 둡니다. 웹 서버는 `127.0.0.1` · `localhost` 주소만 받아들입니다.
+- 서버 방화벽에 8765 포트를 열지 않습니다. 브라우저가 직접 부르는 서비스가 아닙니다.
+
 ## 폴더 구조
 
 ```

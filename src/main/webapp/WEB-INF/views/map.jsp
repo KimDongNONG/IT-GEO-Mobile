@@ -21,38 +21,25 @@
       <c:if test="${criteria.modelB}">
       <%-- 점수 모델 B (4차 2026-11-23) : ① 분석 모드 · 날씨  ② 조건별 검색(보기 조건, 점수 · 가중치와 따로)  ③ 가중치(별도 팝업)  ④ 지표 설명(접힘).
            조건은 [data-bf] 행, map-layer.js 가 MAP_CONFIG.B_FILTERS 로 채운다. 고른 조건은 모두 충족(AND), 아무것도 안 고르면 전체 분석 대상 --%>
+      <%-- 2026-12-01 패널 정리 : "분석 모드" 칸은 지도 위 [기본 · 폭우 · 폭염 · 한파] 버튼과 같은 내용이라 뺌 (map-main.js 의 #bModeNote 갱신은 대상이 없으면 아무 일도 안 함).
+           긴 설명 문장은 ⓘ 안으로, 조건은 켰을 때만 슬라이더 · 기준값이 펼쳐진다 (map.css .lp-b). "점수 가중치" 칸 → 아래 버튼 위 한 줄(#bwSummary) --%>
       <section class="sec">
-        <div class="sec-head"><span class="caret"></span>분석 모드</div>
-        <div class="sec-body">
-          <p class="sec-note b-mode" id="bModeNote"><b>기본 분석</b> · 가중치를 직접 조정할 수 있습니다. 폭우 · 한파는 고정 기준, 폭염은 <b>분석 기준 준비 중</b>입니다.</p>
+        <div class="sec-head"><span class="caret"></span>조건별 검색
+          <span class="info-tip" tabindex="0" role="button" aria-label="조건별 검색 설명"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.01"/></svg><span class="tip-body"><b>우선확인 후보</b> = 3개 구 전체 48,463동 중 300번째 점수(환산 ${criteria.scoreMin}점) 이상. 지역 · 조건을 걸어도 후보 판정은 그대로입니다.<br>고른 조건을 <b>모두</b> 만족하는 건물만 지도 · 목록 · 집계에 보입니다. 점수와 가중치는 바뀌지 않습니다.</span></span>
+          <button type="button" class="bf-reset" id="bfReset" hidden title="고른 조건을 모두 해제"><span id="bfCount"></span><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.6"/><path d="M4 4v4.5h4.5"/></svg>초기화</button>
         </div>
-      </section>
-
-      <section class="sec">
-        <div class="sec-head"><span class="caret"></span>조건별 검색 <span class="badge" id="bfCount" hidden></span></div>
         <div class="sec-body">
           <%-- 조회 범위 (5차) : 지도 아래 같은 버튼과 같은 값. 누르면 바로 다시 조회. 조건은 고른 범위 안에서 찾는다 --%>
-          <div class="scope-seg" role="group" aria-label="조회 범위"><span class="scope-lbl">조회 범위</span><button type="button" data-scope="cand" aria-pressed="true">우선확인 후보만</button><button type="button" data-scope="all" aria-pressed="false">전체 분석 대상</button></div>
-          <p class="sec-note">우선확인 후보 = 3개 구 전체 48,463동 중 300번째 점수(환산 ${criteria.scoreMin}점) 이상. 지역 · 조건을 걸어도 후보 판정은 그대로입니다.</p>
-          <p class="sec-note">고른 조건을 <b>모두</b> 만족하는 건물만 지도 · 목록 · 집계에 보입니다. 점수와 가중치는 바뀌지 않습니다.</p>
+          <div class="scope-seg" role="group" aria-label="조회 범위"><button type="button" data-scope="cand" aria-pressed="true">우선확인 후보만</button><button type="button" data-scope="all" aria-pressed="false">전체 분석 대상</button></div>
           <div class="f-row" data-bf="ugrnd"><label class="chk"><input type="checkbox" class="bf-chk"> 지하층 보유 주택만</label><span class="f-val">지하층 있음</span></div>
           <div class="f-row" data-bf="lodging"><label class="chk"><input type="checkbox" class="bf-chk"> 고시원 · 여관 · 여인숙만</label><span class="f-val">숙박형 거처</span></div>
           <div class="f-row has-rng" data-bf="flood"><label class="chk"><input type="checkbox" class="bf-chk"> 침수 기록 연도 수</label><input type="range" class="f-rng bf-rng"><span class="f-val"></span></div>
           <div class="f-row has-rng" data-bf="age"><label class="chk"><input type="checkbox" class="bf-chk"> 사용승인 후 연수</label><input type="range" class="f-rng bf-rng"><span class="f-val"></span></div>
           <div class="f-row has-rng" data-bf="slope"><label class="chk"><input type="checkbox" class="bf-chk"> 경사도</label><input type="range" class="f-rng bf-rng"><span class="f-val"></span></div>
-          <p class="bf-sub">추가 조회 조건 <small>점수에는 넣지 않음</small></p>
+          <p class="bf-sub">추가 조회 조건 <small>점수 제외</small></p>
           <div class="f-row" data-bf="viol"><label class="chk"><input type="checkbox" class="bf-chk"> 위반건축물</label><span class="f-val">대장 등재</span></div>
           <div class="f-row has-rng" data-bf="low"><label class="chk"><input type="checkbox" class="bf-chk"> 저지대 (해발)</label><input type="range" class="f-rng bf-rng"><span class="f-val"></span></div>
           <div class="f-row has-rng" data-bf="cheap"><label class="chk"><input type="checkbox" class="bf-chk"> 저가 주택 (공시가격 백분위)</label><input type="range" class="f-rng bf-rng"><span class="f-val"></span></div>
-          <button type="button" class="link-muted bf-reset" id="bfReset">조건 모두 해제</button>
-        </div>
-      </section>
-
-      <section class="sec">
-        <div class="sec-head"><span class="caret"></span>점수 가중치</div>
-        <div class="sec-body">
-          <p class="sec-note">적용 비율 <b id="bwSummary"></b></p>
-          <p class="sec-note">아래 [가중치 조정]에서 영역마다 0~100으로 정하면 비율대로 반영합니다.</p>
         </div>
       </section>
 
@@ -143,6 +130,10 @@
 
     </div>
 
+    <c:if test="${criteria.modelB}">
+    <%-- 지금 적용 중인 가중치 비율 한 줄 (map-layer.js refreshB 가 채움, 시나리오 바꿀 때 토스트도 이 글자를 씀) --%>
+    <div class="lp-wsum"><span class="lp-wsum-lbl">가중치</span><span id="bwSummary"></span><span class="info-tip" tabindex="0" role="button" aria-label="가중치 설명"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.01"/></svg><span class="tip-body">[가중치 조정]에서 영역마다 0~100으로 정하면 비율대로 반영합니다. 폭우 · 한파는 고정 기준, 폭염은 <b>분석 기준 준비 중</b>입니다.</span></span></div>
+    </c:if>
     <div class="layer-foot">
       <button type="button" class="btn btn-line" id="btnWeights">가중치 조정</button>
       <button type="button" class="btn btn-primary" id="btnRun">▶ 분석 실행</button>
@@ -182,11 +173,12 @@
          접힘 상태는 itgeo.scenFold 에 기억. 깜빡이지 않게 처음부터 접힌 모양으로 그리도록 바로 아래 스크립트가 클래스를 붙인다 --%>
     <div class="scen-bar" id="scenBar">
       <div class="scen-list" id="scenList"></div>
-      <button type="button" class="scen-fold" id="scenFold" title="분석 기준 접기 · 펼치기" aria-expanded="true"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button type="button" class="scen-fold" id="scenFold" title="분석 기준 접기 · 펼치기" aria-expanded="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
     </div>
     <%-- 분석 중 알약 (2차 R) : 결과를 새로 받는 동안만. 지도 조작은 막지 않는다 --%>
     <div class="an-pill" id="anPill"><i class="b3-spin"></i>분석 중…</div>
-    <script>try { if (localStorage.getItem('itgeo.scenFold') === '1') document.getElementById('scenBar').classList.add('folded'); } catch (e) {}</script>
+    <%-- 기본 = 접힘. 직접 펼친 적이 있을 때('0')만 펼친 채로 시작한다 --%>
+    <script>(function () { var open = false; try { open = localStorage.getItem('itgeo.scenFold') === '0'; } catch (e) {} if (!open) document.getElementById('scenBar').classList.add('folded'); })();</script>
 
     <%-- 오른쪽 위 (2차 11-17 H) : [전체 구] [전체 동] [검색] [지도 유형]. 오른쪽 패널 왼쪽 끝에 붙어 같이 움직인다 --%>
     <%-- 구 선택 : 구청 계정(loginMember.sggCd 있음)은 소속 구로 잠금, 서울시청은 자유 (계정 2종류) --%>
@@ -352,5 +344,6 @@
 <script src="${pageContext.request.contextPath}/resources/js/map/map-3d.js"></script>
 <script src="${pageContext.request.contextPath}/resources/js/map/map-panel.js"></script>
 <script src="${pageContext.request.contextPath}/resources/js/map/map-main.js"></script>
+<script src="${pageContext.request.contextPath}/resources/js/map/map-tour.js"></script><%-- 헤더 ? = 화면 사용법 안내 (2026-12-01) --%>
 </body>
 </html>

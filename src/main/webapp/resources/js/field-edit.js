@@ -144,7 +144,7 @@ $(function () {
     pop = $('<div class="map-pop"><b>' + esc(p.title) + '</b><span class="muted">' + esc(p.factor || '요인 없음') + ' · ' + p.score + '점 · ' + (p.surveyId ? '다른 리스트에 있음' : '리스트에 없음') + '</span><br>'
       + '<button type="button" class="btn btn-primary btn-sm add">+ 이 리스트에 담기</button> <button type="button" class="btn btn-line btn-sm close">닫기</button></div>')
       .css({ left: pt.x + 14, top: pt.y - 20 }).appendTo('.fe-map');
-    pop.find('.add').on('click', function () { add(p.factorId); pop.remove(); pop = null; });
+    pop.find('.add').on('click', function () { add(p.factorId); if (pop) { pop.remove(); pop = null; } });   /* add() 가 다시 그리면서 말풍선을 이미 지웠을 수 있다 (2026-12-02 QA X-15) */
     pop.find('.close').on('click', function () { pop.remove(); pop = null; });
   }
 

@@ -17,5 +17,3 @@
 
 /* 알림이 떠 있는 동안 : 화면 위쪽 기준(--top)과 긴급신고 버튼을 알림 아래로 */
 html.net-on, html.net-on [class] { --top: max(calc(var(--safe-top) + var(--netbar-h) + 8px), 40px); }
-html.net-on .sos { top: var(--top); }
-html.net-on .sos--below { top: calc(var(--top) + 54px); }

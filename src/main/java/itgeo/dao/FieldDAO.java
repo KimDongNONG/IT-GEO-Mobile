@@ -26,6 +26,15 @@ public class FieldDAO {
 		return session.selectList("mapper-field.getFieldList", p);
 	}
 
+	// 현황관리 계정(demo) 업무 캘린더 : 구청 계정들의 리스트 (gu = null 이면 3개 구 전부)
+	public List<FieldListTO> getGuFieldList(String gu, Long ownUserId) {
+		Map<String, Object> p = new HashMap<>();
+		p.put("gu", gu);
+		p.put("srcLogins", itgeo.common.DemoRole.SOURCE_LOGINS);
+		p.put("ownUserId", ownUserId);       // 보는 계정이 직접 만든 리스트도 같이 (2026-12-02)
+		return session.selectList("mapper-field.getGuFieldList", p);
+	}
+
 	public FieldListTO getField(long surveyId, long userId, String gu) {
 		Map<String, Object> p = new HashMap<>();
 		p.put("surveyId", surveyId); p.put("userId", userId); p.put("gu", gu);

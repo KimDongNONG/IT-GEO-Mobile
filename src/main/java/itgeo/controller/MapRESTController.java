@@ -3,10 +3,12 @@ package itgeo.controller;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.servlet.http.HttpSession;
 import itgeo.common.ForbiddenException;
@@ -111,9 +113,10 @@ public class MapRESTController {
 	// 정보 확인하기 (동·호수). residentId → bld_id → sgg_cd 로 관할 확인
 	@GetMapping(value = "api/map/resident.do", produces = "application/json;charset=UTF-8")
 	public ResidentTO resident(@RequestParam("residentId") long residentId, HttpSession session) {
+		MemberTO m = member(session);                                   // 로그인 확인을 먼저 (없으면 401)
 		String bldId = residentService.getResidentBldId(residentId);
 		if (bldId == null) throw new IllegalArgumentException("없는 가구입니다.");
-		assertMyGu(member(session), guOfBuilding(bldId));
+		assertMyGu(m, guOfBuilding(bldId));
 		return residentService.getResidentLocation(residentId);
 	}
 
@@ -128,8 +131,11 @@ public class MapRESTController {
 		if (m != null && m.isGuUser() && !m.getSggCd().equals(sggCd)) throw new ForbiddenException(MSG_OUT_OF_GU);
 	}
 
+	/** 세션의 로그인 사용자. 없으면 401 (2026-12-02 QA X-01 : 로그인 검사를 거치지 않은 요청이 와도 자료를 내주지 않는다) */
 	private static MemberTO member(HttpSession session) {
-		return (MemberTO) session.getAttribute("loginMember");
+		MemberTO m = (MemberTO) session.getAttribute("loginMember");
+		if (m == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
+		return m;
 	}
 
 	/** 세션 사용자 반영 : userId + 구청 계정이면 gu 를 소속 구로 강제 (화면에서 보낸 gu 는 무시) + 가중치 확인 */

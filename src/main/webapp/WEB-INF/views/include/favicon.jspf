@@ -1,0 +1,10 @@
+<%--
+  파비콘 (피그마 "ItGEO 로고 최종본 > 파비콘 · 웹 주소용"). head.jspf 와 login.jsp 가 include 한다.
+  파일 : resources/img/favicon/  (favicon.ico = 16 · 32 · 48px 묶음, 홈 화면 추가용 180 · 192 · 512px)
+--%>
+<link rel="icon" href="${pageContext.request.contextPath}/resources/img/favicon/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="${pageContext.request.contextPath}/resources/img/favicon/favicon-32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="${pageContext.request.contextPath}/resources/img/favicon/favicon-16.png">
+<link rel="icon" type="image/png" sizes="192x192" href="${pageContext.request.contextPath}/resources/img/favicon/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="${pageContext.request.contextPath}/resources/img/favicon/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="${pageContext.request.contextPath}/resources/img/favicon/apple-touch-icon.png">

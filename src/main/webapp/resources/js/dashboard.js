@@ -63,7 +63,7 @@ $(function () {
   }
 
   function loadMarks() {
-    getJson('api/dashboard/schedule-marks.do', { ym: calYm }).done(function (r) {
+    getJson('api/dashboard/schedule-marks.do', { ym: calYm, gu: D.gu || '' }).done(function (r) {
       marks = {};
       (r.list || []).forEach(function (m) { marks[m.day] = m; });
       drawCal();
@@ -98,7 +98,7 @@ $(function () {
     selDay = day;
     drawCal();
     if (day === todayStr() && D.schedules && D.today === day) { dayList = D.schedules; renderDay(); return; }
-    getJson('api/dashboard/schedule.do', { date: day }).done(function (r) {
+    getJson('api/dashboard/schedule.do', { date: day, gu: D.gu || '' }).done(function (r) {
       dayList = r.list || [];
       if (day === todayStr()) { D.schedules = dayList; D.today = day; }
       renderDay();

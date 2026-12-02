@@ -59,6 +59,13 @@ public class FieldService {
 		return list;
 	}
 
+	// 현황관리 계정(demo) 업무 캘린더 (보기 전용) : 구청 계정들의 리스트 + 항목. gu = null 이면 3개 구 전부. ownUserId = 보는 계정이 직접 만든 리스트도 같이 (2026-12-02)
+	public List<FieldListTO> getGuFieldList(String gu, Long ownUserId) {
+		List<FieldListTO> list = dao.getGuFieldList(gu, ownUserId);
+		for (FieldListTO f : list) f.setItems(route(dao.getFieldItemList(f.getSurveyId())));
+		return list;
+	}
+
 	// 리스트 1개 + 항목 + 경로 (없거나 남의 것 · 다른 구 것이면 null)
 	public FieldListTO getFieldDetail(long surveyId, long userId, String userGu) {
 		FieldListTO f = dao.getField(surveyId, userId, userGu);

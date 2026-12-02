@@ -20,29 +20,36 @@ public class DashboardDAO {
 	SqlSession session;
 
 	private static Map<String, Object> p(long userId, String gu) {
+		return p(userId, gu, false);
+	}
+
+	/** city = true 면 현황관리 계정(demo) : 구청 계정들이 남긴 기록을 모아서 본다 (mapper-dashboard.ownerIs) */
+	private static Map<String, Object> p(long userId, String gu, boolean city) {
 		Map<String, Object> p = new HashMap<>();
 		p.put("userId", userId);
 		p.put("gu", gu);
+		p.put("city", city);
+		p.put("srcLogins", itgeo.common.DemoRole.SOURCE_LOGINS);   // city 일 때 모아 볼 계정 (구청 demo 3개)
 		return p;
 	}
 
-	public Map<String, Object> getHighRiskRate(long userId, String gu) {
-		return getHighRiskRate(userId, gu, null);
+	public Map<String, Object> getHighRiskRate(long userId, String gu, boolean city) {
+		return getHighRiskRate(userId, gu, city, null);
 	}
 
 	/** before (yyyy-MM-dd) 0시 전에 남긴 확인 기록만 센 확인율. null 이면 지금 */
-	public Map<String, Object> getHighRiskRate(long userId, String gu, String before) {
-		Map<String, Object> p = p(userId, gu);
+	public Map<String, Object> getHighRiskRate(long userId, String gu, boolean city, String before) {
+		Map<String, Object> p = p(userId, gu, city);
 		p.put("before", before);
 		return session.selectOne("mapper-dashboard.getHighRiskRate", p);
 	}
 
-	public List<DashboardTO.DongRiskTO> getHighRiskByDong(long userId, String gu) {
-		return session.selectList("mapper-dashboard.getHighRiskByDong", p(userId, gu));
+	public List<DashboardTO.DongRiskTO> getHighRiskByDong(long userId, String gu, boolean city) {
+		return session.selectList("mapper-dashboard.getHighRiskByDong", p(userId, gu, city));
 	}
 
-	public List<DashboardTO.MonthStatTO> getMonthlyChecked(long userId, String gu, String from, String to) {
-		Map<String, Object> p = p(userId, gu);
+	public List<DashboardTO.MonthStatTO> getMonthlyChecked(long userId, String gu, boolean city, String from, String to) {
+		Map<String, Object> p = p(userId, gu, city);
 		p.put("from", from);
 		p.put("to", to);
 		return session.selectList("mapper-dashboard.getMonthlyChecked", p);
@@ -87,25 +94,30 @@ public class DashboardDAO {
 	}
 
 	/** {total, done} : [from, to) 일정(건물) 수와 today(yyyy-MM-dd)까지(오늘 포함) 날짜가 된 일정 수 */
-	public Map<String, Object> getScheduleCount(long userId, String from, String to, String today) {
-		Map<String, Object> p = p(userId, null);
+	public Map<String, Object> getScheduleCount(long userId, String gu, boolean city, String from, String to, String today) {
+		Map<String, Object> p = p(userId, gu, city);
 		p.put("from", from);
 		p.put("to", to);
 		p.put("today", today);
 		return session.selectOne("mapper-dashboard.getScheduleCount", p);
 	}
 
-	public List<DashboardTO.DayMarkTO> getScheduleMarks(long userId, String from, String to) {
-		Map<String, Object> p = p(userId, null);
+	public List<DashboardTO.DayMarkTO> getScheduleMarks(long userId, String gu, boolean city, String from, String to) {
+		Map<String, Object> p = p(userId, gu, city);
 		p.put("from", from);
 		p.put("to", to);
 		return session.selectList("mapper-dashboard.getScheduleMarks", p);
 	}
 
-	public List<ScheduleTO> getScheduleList(long userId, String date) {
-		Map<String, Object> p = p(userId, null);
+	public List<ScheduleTO> getScheduleList(long userId, String gu, boolean city, String date) {
+		Map<String, Object> p = p(userId, gu, city);
 		p.put("date", date);
 		return session.selectList("mapper-dashboard.getScheduleList", p);
+	}
+
+	/** 구별 현장조사 현황 (현황관리 계정(demo) 대시보드) */
+	public List<DashboardTO.GuStatTO> getGuStatus() {
+		return session.selectList("mapper-dashboard.getGuStatus", p(0, null, true));
 	}
 
 	public int saveRecent(RecentViewTO to) {

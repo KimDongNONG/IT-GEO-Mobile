@@ -133,3 +133,6 @@
 .wc-b .sc b { display: block; font-size: 16px; font-weight: 700; color: var(--primary); }   /* 빨간색 안 씀 (2-13) */
 .wc-b .sc small { font-size: 11px; color: var(--text-3, #777); }
 .wc-empty { padding: 16px; font-size: 13px; color: var(--text-2); line-height: 1.5; }
+
+/* 현황관리 계정(demo) (2026-12-01, 현황관리) : 구청 일정을 보기만 한다. 막대 오른쪽 × 자리가 없으니 여백을 되돌린다 */
+.wc-ro .wc-calendar .fc-event.fc-daygrid-event { padding-right: 6px; }

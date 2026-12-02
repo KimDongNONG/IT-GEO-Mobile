@@ -153,7 +153,9 @@ window.MapLayer = (function () {
   }
   function bfCount() {
     var n = $('[data-bf] .bf-chk:checked').length;
-    $('#bfCount').text(n + '개 적용').prop('hidden', n === 0);
+    /* 2026-12-01 : 조건을 골랐을 때만 제목 줄 오른쪽에 [조건 N개 · ↺ 초기화] */
+    $('#bfCount').text('조건 ' + n + '개');
+    $('#bfReset').prop('hidden', n === 0);
   }
   /* 조회 범위 (5차) : 'cand' = 우선확인 후보만 (filterCand) / 'all' = 전체 분석 대상. 왼쪽 패널 · 지도 아래 [data-scope] 두 칸이 같은 값.
      사용자가 고른 값은 [조건 모두 해제] · 분석 실행 · 지도 이동 · 가중치 초기화로 바뀌지 않는다 (바꾸는 곳은 setCand 하나) */
@@ -292,6 +294,7 @@ window.MapLayer = (function () {
 
     /* 섹션 접기 */
     $('.layer-panel').on('click', '.sec-head', function (e) {
+      if ($(e.target).closest('.info-tip, button').length) return;   // 제목 줄의 ⓘ · [초기화] 는 접지 않는다
       $(this).closest('.sec').toggleClass('collapsed');
     });
 
@@ -313,8 +316,8 @@ window.MapLayer = (function () {
       if (onRun) onRun(getCriteria());
     });
 
-    /* 패널 폭 : 오른쪽 끝 손잡이를 끌면 260~480px (기본 340, 2026-11-29 300 → 340), itgeo.lpW2 에 기억 (키를 바꿔 예전 저장값 대신 새 기본값에서 시작). --lp-w 를 바꾸면 --lp-right · 접기 버튼 · 가중치 팝업 · 지도 위 요소가 같이 움직인다 */
-    Common.resizer({ handle: '#lpGrip', cssVar: '--lp-w', key: 'itgeo.lpW2', min: 260, max: 480, def: 340, sign: 1 });
+    /* 패널 폭 : 오른쪽 끝 손잡이를 끌면 260~480px (기본 380, 2026-11-29 300 → 340, 2026-12-01 340 → 380), itgeo.lpW3 에 기억 (키를 바꿔 예전 저장값 대신 새 기본값에서 시작). --lp-w 를 바꾸면 --lp-right · 접기 버튼 · 가중치 팝업 · 지도 위 요소가 같이 움직인다 */
+    Common.resizer({ handle: '#lpGrip', cssVar: '--lp-w', key: 'itgeo.lpW3', min: 260, max: 480, def: 380, sign: 1 });
 
     /* 패널 여닫기 (처음에는 닫힘 : map.jsp 가 left-closed 를 붙여 렌더링) */
     $('#toggleLeft').on('click', function () {

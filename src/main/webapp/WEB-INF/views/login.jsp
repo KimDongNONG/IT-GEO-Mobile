@@ -16,6 +16,7 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${empty me ? '로그인' : '바로 가기'} | ITGEO</title>
+<%@ include file="include/favicon.jspf" %>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@500&display=swap">
 <link rel="stylesheet" href="${ctx}/resources/css/login.css">
 </head>

@@ -16,7 +16,18 @@
 <link rel="stylesheet" href="${ctx}/resources/css/workcal.css">
 
 <%-- 한 화면에 딱 맞게 (revision112721 2-9) : 헤더 아래 남은 높이 = 제목 줄 + 본문(.wc-grid 가 나머지 전부). 너무 작은 창에서만 스크롤 --%>
-<div class="page page-scroll wc-page">
+<div class="page page-scroll wc-page${readOnly ? ' wc-ro' : ''}">
+  <%-- 현황관리 계정(demo) = 현황관리 (2026-12-01) : 구청 계정들의 일정 · 리스트를 보기만 한다. 전체 / 구 하나 (calendar.do?gu=) --%>
+  <c:if test="${readOnly}">
+    <div class="gu-scope">
+      <b class="gs-title">3개 구 일정</b>
+      <a class="gs-chip${empty pickedGu ? ' on' : ''}" href="${ctx}/calendar.do">전체</a>
+      <c:forEach var="g" items="${guCodes}">
+        <a class="gs-chip${pickedGu == g ? ' on' : ''}" href="${ctx}/calendar.do?gu=${g}">${g == '11530' ? '구로구' : g == '11470' ? '양천구' : '영등포구'}</a>
+      </c:forEach>
+      <span class="gs-note">구청 계정이 잡은 방문 일정입니다 (보기 전용)</span>
+    </div>
+  </c:if>
   <%-- 제목 줄 : 업무 캘린더 · ‹ 2026년 11월 › · 오늘 ········ 범례 · 이번 달 리스트 n개 --%>
   <div class="wc-head">
     <h1>업무 캘린더</h1>
@@ -49,8 +60,8 @@
            날짜 칸의 + 를 누르면 같은 자리가 체크 목록(.picking)으로 바뀌고 맨 아래에 "N개 선택 · [취소] [저장]" --%>
       <aside class="wc-side wc-all" id="wcAllBox">
         <div class="wc-side-head">
-          <h3 class="wc-normal">내 방문 리스트 <b class="wc-all-cnt" id="wcAllCnt">0</b></h3>
-          <small class="wc-normal">달력 날짜를 누르고 가운데 + 를 눌러 일정에 넣습니다. 리스트를 눌러 건물을 펼쳐 보세요.</small>
+          <h3 class="wc-normal">${readOnly ? '구청 방문 리스트' : '내 방문 리스트'} <b class="wc-all-cnt" id="wcAllCnt">0</b></h3>
+          <small class="wc-normal">${readOnly ? '구청 계정이 만든 방문 리스트입니다. 리스트를 눌러 건물을 펼쳐 보세요.' : '달력 날짜를 누르고 가운데 + 를 눌러 일정에 넣습니다. 리스트를 눌러 건물을 펼쳐 보세요.'}</small>
           <h3 class="wc-picking" id="wcPickTitle"></h3>
           <small class="wc-picking">넣을 리스트를 체크하세요. 흐리게 체크된 것은 이미 그 날짜에 들어 있는 리스트입니다.</small>
         </div>
@@ -69,7 +80,7 @@
 <%-- 리스트 정보 (이름 · 건물 수 · 완료 수 · 건물들). 화면에는 안 보이고 스크립트가 읽는다 --%>
 <div id="wcData" style="display:none">
   <c:forEach var="f" items="${lists}">
-    <div class="d-list" data-id="${f.surveyId}" data-title="<c:out value='${f.title}'/>" data-item-cnt="${f.itemCnt}" data-done-cnt="${f.doneCnt}" data-stage="${f.stage}">
+    <div class="d-list" data-id="${f.surveyId}" data-gu="${f.guName}" data-title="<c:out value='${f.title}'/>" data-item-cnt="${f.itemCnt}" data-done-cnt="${f.doneCnt}" data-stage="${f.stage}">
       <c:forEach var="it" items="${f.items}">
         <i data-title="<c:out value='${it.title}'/>" data-addr="<c:out value='${it.addr}'/>" data-score="${it.score}" data-checked="${it.checked}" data-outcome-label="<c:out value='${it.outcomeLabel}'/>" data-order="${it.visitOrder}"></i>
       </c:forEach>
@@ -83,11 +94,12 @@
 <script>
   $(function () {
     /* ---------- 리스트 정보 읽기 : LISTS[surveyId] = {id, title, itemCnt, doneCnt, status, items[]}, ORDER = 화면 순서 ---------- */
+    var RO = ${readOnly ? 'true' : 'false'};   /* 현황관리 계정(demo) : 구청 일정을 보기만 (넣기 · 옮기기 · 빼기 없음) */
     var LISTS = {}, ORDER = [];
     $('#wcData .d-list').each(function () {
       var $l = $(this), id = String($l.data('id')), item = Number($l.data('itemCnt')) || 0, done = Number($l.data('doneCnt')) || 0;
       LISTS[id] = {
-        id: id, title: String($l.data('title')), itemCnt: item, doneCnt: done,
+        id: id, title: String($l.data('title')), gu: String($l.data('gu') || ''), itemCnt: item, doneCnt: done,
         status: String($l.data('stage') || 'todo'),          /* 조사 전 · 조사 중 · 확인 완료 : 서버(FieldListTO.getStage)가 정한 값 */
         items: $l.find('i').map(function () {
           var $i = $(this);
@@ -133,17 +145,18 @@
       dayMaxEvents: true,                    /* 칸 높이에 들어가는 만큼만, 넘치면 "+N 더보기" */
       moreLinkContent: function (a) { return '+' + a.num + ' 더보기'; },
       dayCellContent: function (a) { return a.date.getDate(); },   /* "1일" 대신 "1" */
-      editable: true,                        /* 일정을 끌어 다른 날로 */
+      editable: !RO,                         /* 일정을 끌어 다른 날로 (현황관리 계정(demo)은 보기만) */
       eventDurationEditable: false,
       events: {
         url: '${ctx}/api/field/schedule.do',
         method: 'GET',
+        extraParams: { gu: '${pickedGu}' },   /* 현황관리 계정(demo)이 고른 구 (구청 계정은 빈 값) */
         failure: function () { Common.toast('달력 일정을 불러오지 못했습니다.'); }
       },
       /* 상태(조사 전 · 조사 중 · 확인 완료)별 색 + 오른쪽에 × (이 날짜에서 빼기) */
       eventDidMount: function (info) {
         info.el.classList.add('st-' + listOf(info.event).status);
-        if (!info.event.id) return;          /* 체크 미리보기 막대(.wc-preview)에는 × 없음 */
+        if (!info.event.id || RO) return;    /* 체크 미리보기 막대(.wc-preview) · 보기 전용에는 × 없음 */
         var x = document.createElement('span');
         x.className = 'fc-x'; x.title = '이 날짜에서 빼기'; x.textContent = '×';
         info.el.appendChild(x);
@@ -266,7 +279,7 @@
       var $c = $('<div class="wc-card">').toggleClass('open', !!open).attr('data-id', L.id).attr('data-key', key);
       var $row = $('<div class="wc-row">');
       $row.append($('<i class="dot">').addClass('st-' + L.status));
-      $row.append($('<div class="tx">').append($('<b>').text(L.title)).append($('<small>').text(L.itemCnt + '개 건물 · ' + L.doneCnt + '개 완료')));
+      $row.append($('<div class="tx">').append($('<b>').text(L.title)).append($('<small>').text((RO && L.gu ? L.gu + ' · ' : '') + L.itemCnt + '개 건물 · ' + L.doneCnt + '개 완료')));
       var $right = $('<div class="rt">');
       if (acts) $right.append(acts);
       else $right.append($('<span class="st-badge">').addClass('st-' + L.status).text(ST_NAME[L.status]));
@@ -336,7 +349,7 @@
       $cells.removeClass('wc-sel wc-pick').find('.wc-plus').remove();
       if (!armed) return;
       var $sel = $cells.filter('[data-date="' + selDate + '"]').addClass('wc-sel').toggleClass('wc-pick', !!pick);
-      if (!pick) $sel.append(   /* 칸(td) 기준 가운데 : 날짜 틀(frame)은 내용 높이만큼이라 거기 붙이면 위쪽에 뜬다 */
+      if (!pick && !RO) $sel.append(   /* 칸(td) 기준 가운데 : 날짜 틀(frame)은 내용 높이만큼이라 거기 붙이면 위쪽에 뜬다 */
         '<button type="button" class="wc-plus" title="이 날짜에 리스트 넣기" aria-label="이 날짜에 리스트 넣기">+</button>');
     }
     function renderFoot() {
@@ -352,17 +365,18 @@
       /* 위 : 고른 날짜의 일정. 오른쪽 칸 높이의 42% 까지 (workcal.css .wc-day max-height 와 같은 값) */
       var evs = calendar.getEvents().filter(function (e) { return e.id && ymd(e.start) === selDate; });
       $('#wcDay').text(dayLabel(selDate));
-      $('#wcDaySub').text('방문 리스트 ' + evs.length + '개' + (evs.length ? ' · 달력의 막대를 끌어 다른 날짜로 옮길 수 있어요' : ''));
+      $('#wcDaySub').text('방문 리스트 ' + evs.length + '개' + (evs.length && !RO ? ' · 달력의 막대를 끌어 다른 날짜로 옮길 수 있어요' : ''));
       var dayCards = evs.map(function (ev) {
         var L = listOf(ev);
-        var $act = $('<div class="acts">')
+        var $act = RO ? null : $('<div class="acts">')
           .append($('<a class="btn btn-line btn-sm">').attr('href', '${ctx}/fieldedit.do?listId=' + ev.extendedProps.surveyId).text('수정'))
           .append($('<button type="button" class="btn btn-line btn-sm wc-del">').attr('data-ev', ev.id).text('빼기'));
         return card($.extend({}, L, { id: String(ev.extendedProps.surveyId) }), ev.id, openDay[ev.id], $act);
       });
       var dayAvail = narrow ? Infinity : Math.floor($('#wcSideCol').height() * 0.42) - $('#wcDayBox .wc-side-head').outerHeight() - 2;
       fillPaged($('#wcLists'), $('#wcDayPager'), dayCards, dayAvail, 'day');
-      if (!evs.length) $('#wcLists').append($('<div class="wc-empty">').text('이 날짜에 넣은 리스트가 없습니다. 달력 칸을 누르고 가운데 + 를 눌러 "내 방문 리스트" 에서 골라 넣으세요.'));
+      if (!evs.length) $('#wcLists').append($('<div class="wc-empty">').text(RO ? '이 날짜에 구청이 잡은 방문 일정이 없습니다.'
+        : '이 날짜에 넣은 리스트가 없습니다. 달력 칸을 누르고 가운데 + 를 눌러 "내 방문 리스트" 에서 골라 넣으세요.'));
 
       /* 아래 : 내 리스트 전부 (평소) / 그 날짜에 넣을 체크 목록 (+ 를 누른 뒤) */
       $('#wcAllBox').toggleClass('picking', !!pick);
@@ -377,7 +391,7 @@
         cards = ORDER.map(function (id) { return card(LISTS[id], id, openAll[id]); });
       }
       fillPaged($('#wcAll'), $('#wcAllPager'), cards, narrow ? Infinity : $('#wcAll').height(), 'all');
-      if (!ORDER.length) $('#wcAll').append($('<div class="wc-empty">').text('방문 리스트가 없습니다. 방문 리스트 화면에서 먼저 만들어 주세요.'));
+      if (!ORDER.length) $('#wcAll').append($('<div class="wc-empty">').text(RO ? '구청 계정이 만든 방문 리스트가 없습니다.' : '방문 리스트가 없습니다. 방문 리스트 화면에서 먼저 만들어 주세요.'));
     }
 
     /* 카드 머리를 누르면 건물 접기/펼치기 (버튼 · 링크는 제외, ⌄ 는 포함). 체크 목록일 때는 줄 = 체크박스라 펼치지 않는다 */

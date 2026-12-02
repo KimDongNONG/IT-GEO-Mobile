@@ -2,7 +2,7 @@
    2026-11-08 설계 화면에 맞춤 : 레이어 패널을 지도 위에 뜬 카드로, 지도 위 요소 간격 12/24 */
 
 /* --lp-w(왼쪽 패널 폭 260~480) · --rp-w(오른쪽 패널 폭 360~640) 는 손잡이를 끌면 Common.resizer 가 바꾼다 (2026-11-17) */
-:root { --wp-w: 320px; --lp-gap: 12px; --lp-w: 340px; --rp-w: 440px; --lp-right: calc(var(--lp-gap) * 2 + var(--lp-w)); /* 364px : 패널 오른쪽 + 12 (2026-11-29 기본 폭 340 · 440) */ }
+:root { --wp-w: 320px; --lp-gap: 12px; --lp-w: 380px; --rp-w: 440px; --lp-right: calc(var(--lp-gap) * 2 + var(--lp-w)); /* 404px : 패널 오른쪽 + 12 (2026-11-29 기본 폭 340 · 440, 2026-12-01 왼쪽 380 = map-layer.js resizer def 와 같은 값) */ }
 
 /* 패널 폭 잡기 영역 (2차 11-17) : 패널 끝 테두리 전체 높이, 폭 8px 투명. 올리면 테두리 선이 메인 컬러 2px.
    여닫기 버튼(.side-toggle)이 이보다 위(z-index)라 버튼 위에서는 잡히지 않는다. 패널이 닫히면 숨김 */
@@ -150,8 +150,54 @@
 /* 모델 B 조건별 검색 (4차) : 추가 조회 조건 소제목 · 모두 해제 · 날씨 버튼 "준비 중" */
 .bf-sub { margin: 10px 4px 2px; padding-top: 8px; border-top: 1px solid var(--line-soft); font-size: 12px; font-weight: 600; color: var(--text); }
 .bf-sub small { margin-left: 6px; font-weight: 400; font-size: 11px; color: var(--text-3); }
-.bf-reset { display: block; margin: 8px 4px 2px auto; font-size: 11.5px; }
 .sec-head .badge[hidden] { display: none; }
+/* 패널 정리 (2026-12-01) */
+/* [조건 N개 · ↺ 초기화] : 조건별 검색 제목 줄 오른쪽, 조건을 골랐을 때만 (map-layer.js bfCount) */
+.sec-head .info-tip { margin-left: 0; }
+.bf-reset { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; margin-right: -2px; height: 22px; padding: 0 9px 0 10px;
+  border: 1px solid var(--primary); border-radius: 11px; background: var(--primary-tint); color: var(--primary);
+  font-size: 11px; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
+.bf-reset #bfCount { padding-right: 6px; margin-right: 2px; border-right: 1px solid currentColor; }
+.bf-reset .ico { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.bf-reset:hover { background: var(--primary); color: #fff; }
+.bf-reset:hover .ico { transform: rotate(-180deg); transition: transform .35s; }
+.bf-reset[hidden] { display: none; }
+/* 조건 줄 : 켰을 때만 슬라이더 · 기준값. 슬라이더 없는 조건의 오른쪽 설명(지하층 있음 · 대장 등재 …)은 이름과 같은 말이라 숨김 */
+[data-bf] { padding: 6px 0 5px; }
+[data-bf]:not(.has-rng) .f-val { display: none; }
+[data-bf].off .f-rng, [data-bf].off .f-val { display: none; }
+[data-bf].has-rng:not(.off) .f-rng { width: auto; margin-right: 6px; }
+[data-bf].has-rng:not(.off) .f-val { color: var(--primary); font-weight: 600; }
+[data-bf] .chk { cursor: pointer; }
+.layer-panel .scope-seg { margin: 6px 0 10px; }
+/* 화면 사용법 안내 (map-tour.js, 2026-12-01) : 덮개(클릭 막음) + 뚫린 자리(.tour-hole 의 큰 그림자가 나머지를 어둡게) + 말풍선 */
+.tour { position: fixed; inset: 0; z-index: 900; opacity: 0; transition: opacity .2s; }
+.tour.on { opacity: 1; }
+.tour-block { position: absolute; inset: 0; }
+.tour-hole { position: fixed; pointer-events: none; border-radius: 10px; box-shadow: 0 0 0 200vmax rgba(8, 10, 14, .68);
+  outline: 2px solid var(--primary); outline-offset: 0; transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease, border-radius .3s ease; }
+.tour-hole::after { content: ""; position: absolute; inset: -2px; border-radius: inherit; border: 2px solid var(--primary); animation: tour-pulse 1.6s ease-out infinite; }
+@keyframes tour-pulse { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.18); } }
+.tour-pop { position: fixed; width: 300px; padding: 16px 16px 14px; background: var(--bg-panel); color: var(--text); border: 1px solid var(--line);
+  border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .4); transition: left .3s ease, top .3s ease, opacity .15s; word-break: keep-all; }
+.tour-x { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--text-2); cursor: pointer; }
+.tour-x:hover { background: var(--bg-hover); color: var(--text); }
+.tour-x .ico { width: 16px; height: 16px; }
+.tour-step { display: block; font-size: 11px; font-weight: 600; color: var(--primary); }
+.tour-title { display: block; margin: 2px 30px 6px 0; font-size: 15px; }
+.tour-text { margin: 0; font-size: 12.5px; line-height: 1.65; color: var(--text-2); }
+.tour-btns { display: flex; align-items: center; gap: 6px; margin-top: 14px; }
+.tour-dots { display: flex; gap: 4px; margin-right: auto; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.tour-dots i.on { width: 16px; border-radius: 3px; background: var(--primary); }
+.tour-btns .btn:disabled { opacity: .4; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .tour-hole, .tour-pop { transition: none; } .tour-hole::after { animation: none; } }
+/* 버튼 위 가중치 한 줄 */
+.lp-wsum { display: flex; align-items: flex-start; gap: 6px; line-height: 1.5; margin: 0 15px; padding: 9px 2px 0; border-top: 1px solid var(--line-soft); font-size: 11.5px; color: var(--text-2); }
+.lp-wsum-lbl { flex: none; font-weight: 600; color: var(--text); }
+#bwSummary { flex: 1; min-width: 0; word-break: keep-all; }
+.lp-wsum .info-tip { flex: none; margin-left: 0; vertical-align: 0; }
 .scen-btn .scen-soon { margin-left: 2px; padding: 0 5px; border-radius: 8px; font-size: 10px; line-height: 15px; background: var(--line-soft); color: var(--text-3); }
 .scen-btn.on .scen-soon { background: rgba(255, 255, 255, .25); color: #fff; }
 .scen-bar.folded .scen-btn .scen-soon { display: none; }
