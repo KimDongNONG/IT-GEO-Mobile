@@ -1,3 +1,6 @@
+/* 홈만 위쪽 여백을 줄여 상태 표시줄 가까이 (다른 화면은 tokens.css 의 --top 그대로). 연결 알림이 떠 있을 땐 NetBanner.css 값을 따른다 */
+html:not(.net-on):has(.home) { --top: calc(var(--safe-top) + 6px); }
+
 .home { display: flex; flex-direction: column; gap: 16px; padding-top: calc(var(--top) + 8px); }
 
 /* 인사 : 날짜 13 Medium · "안녕하세요, 이름 님" 22 Bold. 오른쪽 위 SOS 자리는 비운다 */

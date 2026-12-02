@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store/AppStore';
 import { Ico } from '../components/figma';
 import { Screen, Segment, Sheet, TabBar } from '../components/ui';
-import { ALL_LANGS, GREETING, LANGS, PHRASES, langCode, langName, phraseIn, ttsCode, type AnyLang } from '../data/talk';
+import { ALL_LANGS, GREETING, LANGS, PHRASES, findPhrase, langCode, langName, phraseIn, ttsCode, type AnyLang } from '../data/talk';
 import { ModelMissing, canTranslate, deleteLang, downloadLangs, downloadedLangs, translate } from '../lib/translate';
 import { TtsLangMissing, openTtsInstall, speakText, stopSpeaking } from '../lib/tts';
 import './Talk.css';
@@ -37,6 +37,14 @@ export default function Talk() {
     setMode(m);
     // 자주 쓰는 표현은 한국어 → 외국어로 보여준다
     if (m === 'phrase' && to === 'ko') { setTo(from === 'ko' ? 'zh' : from); setFrom('ko'); }
+  };
+
+  // 원문 언어를 바꿀 때 입력칸이 준비된 문장(첫 인사말 등) 그대로면 그 언어의 문장으로 같이 바꾼다
+  const changeFrom = (l: AnyLang, nextTo: AnyLang = to) => {
+    const p = findPhrase(text, from);
+    if (p) setText(p.text[l]);
+    setFrom(l);
+    setTo(nextTo);
   };
 
   const run = async () => {
@@ -114,8 +122,8 @@ export default function Talk() {
             </button>
           </div>
           <div className="talk__pair">
-            {langSelect(from, setFrom, '원문 언어')}
-            <button className="talk__swap" onClick={() => { setFrom(to); setTo(from); }} aria-label="언어 바꾸기"><Ico name="swap" size={22} /></button>
+            {langSelect(from, (l) => changeFrom(l), '원문 언어')}
+            <button className="talk__swap" onClick={() => changeFrom(to, from)} aria-label="언어 바꾸기"><Ico name="swap" size={22} /></button>
             {langSelect(to, setTo, '번역 언어')}
           </div>
           <div className="talk__box">
